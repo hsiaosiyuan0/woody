@@ -205,6 +205,20 @@ public actor LanguageServiceManager {
         var params = extra; params["textDocument"] = ["uri": uri.absoluteString]
         return try await client.request(method, params: params)
     }
+    public func refreshBuildConfiguration(workspaceRoot: URL) async {
+        guard let descriptor=locator.locate(.clangd,workspaceRoot:workspaceRoot) else{return}
+        let prefix=workspaceRoot.standardizedFileURL.path+"|"
+        let keys=sessions.filter{$0.key.hasPrefix(prefix) && $0.value.kind == .clangd && $0.value.client.descriptor.arguments != descriptor.arguments}.map(\.key)
+        for key in keys {
+            let uris=documents.filter{$0.value.sessionKey==key}.map(\.key)
+            for raw in uris {
+                documents.removeValue(forKey:raw)?.tail.cancel()
+                diagnosticTasks.removeValue(forKey:raw)?.cancel()
+                if let uri=URL(string:raw){diagnosticsHandler?(uri,[],nil)}
+            }
+            await removeSession(key)
+        }
+    }
     public func restartAll() async {
         for document in documents.values { document.tail.cancel() }
         documents.removeAll()

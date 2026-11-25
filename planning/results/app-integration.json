@@ -1,7 +1,7 @@
 {
   "date": "2026-11-25",
-  "sourceReport": "/tmp/woody-app-smoke.XbvNwo/report.json",
-  "appBinarySHA256": "6fd892d3cfc3f5929a032e5e2bc0cb564b542febc08e29ebff6b453d2ae7951c",
+  "sourceReport": "/tmp/woody-app-smoke.IcCL3h/report.json",
+  "appBinarySHA256": "aa7a989812b6b7aae276e59e91ae223a313ec9aeb0d2cce817c1dfaf86042075",
   "scope": "Actual portable Release App, automated core integration and native Unicode input. System Chinese IME requires separate manual verification.",
   "checks": {
     "passed": true,
@@ -37,18 +37,20 @@
       }
     ],
     "extensionBuildDebugProviders": {
-      "buildRunId": "ACA88355-2C21-43CB-9A4A-B508A8C6B613",
+      "buildRunId": "0047EF4A-D65F-4B7E-B520-E0B56F145EE2",
       "evaluation": "42",
-      "program": "/tmp/woody-app-smoke.XbvNwo/project/.woody/plugin-program",
+      "program": "/tmp/woody-app-smoke.IcCL3h/project/.woody/plugin-program",
       "stepLine": 5
     },
+    "rapidUndoDiagnosticsCleared": true,
+    "finalProblems": [],
     "systemChineseIMEVerification": "manual-required: local synthetic key events returned ASCII with the current input-method state",
-    "resourceBundle": "/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Woody_WoodyApp.bundle",
+    "resourceBundle": "/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Woody_WoodyApp.bundle",
     "extensionDirectories": [
-      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.go-tools",
-      "/private/tmp/woody-app-smoke.XbvNwo/project/.woody/extensions/native-provider",
-      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.theme",
-      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.quickjs-tools"
+      "/private/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Extensions/woody.go-tools",
+      "/private/tmp/woody-app-smoke.IcCL3h/project/.woody/extensions/native-provider",
+      "/private/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Extensions/woody.theme",
+      "/private/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Extensions/woody.quickjs-tools"
     ]
   }
 }

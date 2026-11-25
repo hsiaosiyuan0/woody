@@ -113,6 +113,8 @@ extension WorkspaceModel {
                     guard count>0 else {throw smokeError("The App LSP request returned no completions")}
                     checks["appLSPCompletionCount"]=count;checks["languageURI"]=uri.absoluteString
                 }
+                guard !problems.items.contains(where:{$0.url==doc.url && $0.severity==1}) else {throw smokeError("Rapid edits and undo retained stale language diagnostics before build")}
+                checks["rapidUndoDiagnosticsCleared"]=true
                 execute("woody.build");await currentRun?.value
                 guard taskService.lastResult?.exitCode==0,taskService.lastResult?.executable != nil else {throw smokeError("The App Build action produced no executable")}
                 checks["appBuildAction"]=true
@@ -151,6 +153,10 @@ extension WorkspaceModel {
                 while debugService.active && Date()<providerExit {try await Task.sleep(nanoseconds:30_000_000)}
                 guard !debugService.active else {throw smokeError("The extension debug target did not exit")}
                 checks["extensionBuildDebugProviders"]=["buildRunId":providerBuild.runID,"program":pluginProgram.path,"evaluation":pluginValue.result,"stepLine":5]
+                await languageTail?.value
+                try await Task.sleep(nanoseconds:500_000_000)
+                checks["finalProblems"]=problems.items.map{["path":$0.url.path,"line":$0.line,"message":$0.message,"severity":$0.severity,"source":$0.source] as [String:Any]}
+                guard !problems.items.contains(where:{$0.url==doc.url && $0.severity==1}) else {throw smokeError("Valid restored source retained stale language errors")}
                 panelVisible=true;sidebar="files";output.select("Build");appendOutput("Build","Woody app integration checks passed.\nReal CodeMirror → native incremental mirror → file save.\nQuickJS and Go commands executed in their own runtimes.\n")
                 try await Task.sleep(nanoseconds:250_000_000)
                 if let snapshot=Self.argument("--smoke-snapshot") {try await editor.saveSnapshot(to:URL(fileURLWithPath:snapshot));checks["editorSnapshot"]=snapshot}

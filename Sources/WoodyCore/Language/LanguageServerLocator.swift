@@ -90,9 +90,9 @@ public struct LanguageServerLocator {
         var descriptor = LanguageServerDescriptor(kind: kind, executable: executable, environment: environment)
         switch kind {
         case .clangd:
-            descriptor.arguments = ["--background-index", "-j=2", "--header-insertion=never"]
-            let build = workspaceRoot.appendingPathComponent("build")
-            if FileManager.default.fileExists(atPath: build.appendingPathComponent("compile_commands.json").path) {
+            descriptor.arguments = ["--background-index", "-j=2", "--header-insertion=never", "--log=error"]
+            let candidates=[workspaceRoot,workspaceRoot.appendingPathComponent("build/debug"),workspaceRoot.appendingPathComponent("build"),workspaceRoot.appendingPathComponent(".woody/build")]
+            if let build=candidates.first(where:{FileManager.default.fileExists(atPath:$0.appendingPathComponent("compile_commands.json").path)}) {
                 descriptor.arguments.append("--compile-commands-dir=\(build.path)")
             }
             descriptor.initializationOptions = ["clangdFileStatus": true]

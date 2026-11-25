@@ -4,7 +4,17 @@ import WoodyCore
 extension WorkspaceModel {
     func configureTaskService() {
         taskService.onOutput = { [weak self] text in Task { @MainActor in guard let self else { return }; self.appendOutput(self.panelTab=="Serial" ? "Serial" : "Build",text); self.terminal.feed(text) } }
-        taskService.onState = { [weak self] state in Task { @MainActor in self?.taskState=state.displayName; self?.taskRunning=state.isRunning; if !state.isRunning { self?.refreshFiles() } } }
+        taskService.onState = { [weak self] state in Task { @MainActor in
+            guard let self else{return};self.taskState=state.displayName;self.taskRunning=state.isRunning
+            if !state.isRunning {
+                self.refreshFiles()
+                if self.taskService.lastResult?.artifacts.contains(where:{$0.kind=="compileCommands"}) == true {
+                    let previous=self.languageTail,workspace=self.root
+                    self.languageTail=Task{await previous?.value;await self.languages.refreshBuildConfiguration(workspaceRoot:workspace)}
+                    for doc in self.documents where self.rendererDocuments.contains(doc.id) && ["c","cpp"].contains(doc.language) {self.connectLanguage(doc)}
+                }
+            }
+        } }
         taskService.onDiagnostic = { [weak self] item in Task { @MainActor in self?.problems.items.append(ProblemItem(url:item.url,line:item.line,column:item.column,severity:item.severity=="error" ? 1:2,message:item.message,source:"Build")) } }
         debugService.onOutput = { [weak self] text in Task { @MainActor in self?.appendOutput("Debug Console",text); self?.terminal.feed(text) } }
         debugService.onState = { [weak self] state in Task { @MainActor in

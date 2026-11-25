@@ -102,7 +102,7 @@ import WoodyCore
                     self.problems.set(items,url:uri)
                     self.editor.send("diagnostics",payload:["id":doc.id,"items":items.map(\.json),"version":version as Any? ?? NSNull()])
                 }
-            },onStatus:{ [weak self] kind,value in Task { @MainActor in self?.status.service=value; self?.appendOutput("Language Services","[\(kind.rawValue)] \(value)\n") } },onApplyEdit:{ [weak self] edit in guard let self else { return false }; return await self.applyWorkspaceEdit(edit) })
+            },onStatus:{ [weak self] kind,value in Task { @MainActor in self?.status.service=value; self?.appendOutput("Language Services","[\(kind.rawValue)] \(value)\n") } },onApplyEdit:{ [weak self] edit in guard let self else { return false }; return await self.applyWorkspaceEdit(edit) },onLog:{ [weak self] text in Task { @MainActor in self?.appendOutput("Language Services",text+"\n") } })
             if let resources = Bundle.main.resourceURL { await languages.addResourceDirectory(resources.appendingPathComponent("Tools")) }
             applyToolSettings()
             discoverPlugins()
@@ -212,6 +212,10 @@ import WoodyCore
                 }
             }
             editor.send("ack",payload:["id":id,"version":doc.version])
+            if let uri=doc.url,problems.items.contains(where:{$0.url==uri && $0.source != "Build"}) {
+                problems.set([],url:uri)
+                editor.send("diagnostics",payload:["id":id,"items":[],"version":doc.version])
+            }
             if doc.isDirty != wasDirty { objectWillChange.send() }
             plugins.documentChanged(["uri":doc.url?.absoluteString ?? "untitled:\(id)","version":doc.version,"documentId":id])
             scheduleRecovery(doc)

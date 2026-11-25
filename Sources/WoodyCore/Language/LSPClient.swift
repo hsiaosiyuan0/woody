@@ -106,9 +106,10 @@ public actor LSPClient {
     }
     public func pullDiagnostics(uri: URL) async {
         guard supports("diagnosticProvider") else { return }
+        let requestedVersion=documentVersions[uri.absoluteString]
         do {
             let result = try await request("textDocument/diagnostic", params: ["textDocument": ["uri": uri.absoluteString]], timeout: 10) as? [String: Any]
-            if let items = result?["items"] as? [Any] { diagnosticsHandler?(uri, Array(items.prefix(1000)).compactMap(LSPDiagnostic.init), nil) }
+            if let items = result?["items"] as? [Any] { diagnosticsHandler?(uri, Array(items.prefix(1000)).compactMap(LSPDiagnostic.init), requestedVersion) }
         } catch { /* A later push/change can recover; diagnostics errors must not interrupt input. */ }
     }
     public func shutdown() async {
