@@ -7,7 +7,7 @@
 | 原始要求 | 当前实现 | 运行证据 |
 |---|---|---|
 | 当前目录 Git 工程与实际 App | SwiftPM 工程、打包脚本、图标、资源、原生菜单及 `.app` | 本机 Release 构建、签名与打包 App 集成检查 |
-| SwiftUI + CodeMirror 6 | 原生工作区、单 WK、最多双 pane、UTF-16 增量 mirror、保存及共享 undo | 实际 WK 中中文 / emoji 编辑、双栏共享历史、原子保存；行号与内容几何一致 |
+| SwiftUI / AppKit + Web 工作区 + CodeMirror 6 | 原生窗口宿主、单 WK 内紧凑 Web 界面与 xterm、最多双 pane、UTF-16 增量 mirror、保存及共享 undo | 实际 WK 中中文 / emoji 编辑、双栏共享历史、原子保存；行号与内容几何一致；Web 控件、右键剪贴板、真实 PTY、鼠标断点及 F5 调试 |
 | Go / QuickJS 插件，无 Node 大运行时 | 原生 Go stdio SDK、嵌入真实 QuickJS 的共享 helper、3 个内置扩展 | 实际运行两类扩展编辑文件；runtime 检查含异步 RPC、内存 / 死循环限制、卸载和进程回收 |
 | 自定义主题与快捷键，One Dark Pro 默认 | 设置页、主题导入 / 编辑、用户及工作区 JSON、来源与冲突显示、命令路由 | App 导入并热切换自定义主题；本地 NSEvent 经过原生事件循环执行自定义插件快捷键，disabled 绑定消费检查 |
 | C / C++ / Swift / Python / Go / TypeScript LSP | Swift LSP 生命周期与六种真实服务接入、按需安装 / 定位 | 各语言 fixture 的补全、定义、hover、格式化请求、rename edits、didChange 诊断；App 直接调用 clangd 补全 |

@@ -27,7 +27,7 @@ import SwiftUI
         window.titlebarAppearsTransparent=true
         window.titlebarSeparatorStyle = .none
         window.backgroundColor=NSColor(model.theme.background)
-        window.minSize=NSSize(width:960,height:640)
+        window.minSize=NSSize(width:820,height:520)
         window.isReleasedWhenClosed=false
         window.delegate=self
         window.contentView=NSHostingView(rootView:WorkspaceView(model:model))
@@ -55,7 +55,7 @@ import SwiftUI
             let approved=automated ? true:await model.canCloseWorkspace()
             if approved {
                 quitting=true;model.recoveryTimer?.cancel();model.persistSession();model.taskService.cancel();model.standaloneProcess?.cancel();for process in model.pluginProcesses.values{process.cancel()}
-                await model.debugService.stop();await model.languages.shutdown();await model.plugins.shutdown();model.editor.shutdown()
+                await model.debugService.stop();await model.terminal.shutdown();await model.languages.shutdown();await model.plugins.shutdown();model.editor.shutdown()
                 model.recoveryQueue.sync{}
                 sender.terminate(nil)
             }

@@ -22,7 +22,7 @@ import WebKit
         webView.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
     }
 
-    var hasFocus: Bool { guard let view = webView.window?.firstResponder as? NSView else { return false }; return view === webView || view.isDescendant(of: webView) }
+    var hasFocus: Bool { guard model?.webFocusContext=="editor",let view = webView.window?.firstResponder as? NSView else { return false }; return view === webView || view.isDescendant(of: webView) }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String:Any], let kind = body["kind"] as? String else { return }
         let payload = body["payload"] as? [String:Any] ?? [:]

@@ -3,32 +3,113 @@ import WoodyCore
 
 extension WorkspaceModel {
     func configureTaskService() {
-        taskService.onOutput = { [weak self] text in Task { @MainActor in guard let self else { return }; self.appendOutput(self.panelTab=="Serial" ? "Serial" : "Build",text); self.terminal.feed(text) } }
+        let generation=workspaceGeneration
+        taskService.onTaskOutput = { [weak self] id,text,pty in Task { @MainActor in
+            guard let self,self.workspaceGeneration==generation else{return}
+            let serial=id=="esp.monitor" || self.tasks.first(where:{$0.id==id})?.providerTask?.action=="monitor"
+            if serial || !pty {self.appendOutput(serial ? "Serial":"Build",text)}
+            if pty {
+                let session=serial ? "serial":"task"
+                self.lastTerminalTaskID=id
+                if self.taskTerminalSession != session {self.taskTerminalSession=session;self.terminal.beginExternal(session,title:serial ? "Serial monitor":"Task",directory:self.root)}
+                self.terminal.feed(text,session:session)
+            }
+        } }
         taskService.onState = { [weak self] state in Task { @MainActor in
-            guard let self else{return};self.taskState=state.displayName;self.taskRunning=state.isRunning
+            guard let self,self.workspaceGeneration==generation else{return};self.taskState=state.displayName;self.taskRunning=state.isRunning
             if !state.isRunning {
+                if let session=self.taskTerminalSession {self.terminal.finishExternal(session,exitCode:self.taskService.lastResult?.exitCode);self.taskTerminalSession=nil}
                 self.refreshFiles()
                 if self.taskService.lastResult?.artifacts.contains(where:{$0.kind=="compileCommands"}) == true {
                     let previous=self.languageTail,workspace=self.root
-                    self.languageTail=Task{await previous?.value;await self.languages.refreshBuildConfiguration(workspaceRoot:workspace)}
+                    self.languageTail=Task{await previous?.value;guard self.workspaceGeneration==generation else{return};await self.languages.refreshBuildConfiguration(workspaceRoot:workspace)}
                     for doc in self.documents where self.rendererDocuments.contains(doc.id) && ["c","cpp"].contains(doc.language) {self.connectLanguage(doc)}
                 }
             }
         } }
-        taskService.onDiagnostic = { [weak self] item in Task { @MainActor in self?.problems.items.append(ProblemItem(url:item.url,line:item.line,column:item.column,severity:item.severity=="error" ? 1:2,message:item.message,source:"Build")) } }
-        debugService.onOutput = { [weak self] text in Task { @MainActor in self?.appendOutput("Debug Console",text); self?.terminal.feed(text) } }
+        taskService.onDiagnostic = { [weak self] item in Task { @MainActor in guard let self,self.workspaceGeneration==generation else{return};self.problems.items.append(ProblemItem(url:item.url,line:item.line,column:item.column,severity:item.severity=="error" ? 1:2,message:item.message,source:"Build")) } }
+        debugService.onOutput = { [weak self] text in Task { @MainActor in guard let self,self.workspaceGeneration==generation else{return};self.appendOutput("Debug Console",text) } }
+        debugService.onTerminalStarted = { [weak self] pid in Task { @MainActor in guard let self,self.workspaceGeneration==generation else{return};self.terminal.beginExternal("debug",title:"Debug target",directory:self.root,pid:pid);self.webSelectedTerminal="debug" } }
+        debugService.onTerminalOutput = { [weak self] text in Task { @MainActor in guard let self,self.workspaceGeneration==generation else{return};self.terminal.feed(text,session:"debug") } }
+        debugService.onBreakpointsUpdated={ [weak self] path,requested,result in Task { @MainActor in
+            guard let self,self.workspaceGeneration==generation,self.breakpoints[path]==requested else{return}
+            self.breakpoints[path]=result.map(\.line).sorted()
+            self.breakpointStatuses[path]=result.map{["id":$0.id,"line":$0.line,"verified":$0.verified,"pending":!$0.verified,"message":$0.message ?? ""]}
+            if let doc=self.documents.first(where:{$0.url?.path==path}) {self.editor.send("breakpoints",payload:["id":doc.id,"breakpoints":self.breakpointStatuses[path] ?? []])}
+        } }
         debugService.onState = { [weak self] state in Task { @MainActor in
-            guard let self else { return }; self.debugState=state
-            if state != .stopped { self.debugVariables=[]; self.debugScopes=[]; self.stackFrames=[]; self.selectedFrame=nil; self.editor.send("execution",payload:["id":"","line":0]) }
+            guard let self,self.workspaceGeneration==generation else { return }; self.debugState=state
+            if state != .stopped { self.debugVariables=[]; self.debugScopes=[]; self.stackFrames=[]; self.selectedFrame=nil;self.webSelectedScope=nil; self.editor.send("execution",payload:["id":"","line":0]) }
+            if state == .inactive || state == .failed {
+                self.terminal.finishExternal("debug");self.breakpointStatuses.removeAll()
+                for doc in self.documents {if let path=doc.url?.path {self.editor.send("breakpoints",payload:["id":doc.id,"lines":self.breakpoints[path] ?? []])}}
+            }
         } }
         debugService.onEvent = { [weak self] event,body in Task { @MainActor in
-            guard let self else { return }
-            if event=="stopped" { await self.refreshDebugFrame() }
-            if event=="breakpoint" { self.status.detail="Breakpoint updated" }
+            guard let self,self.workspaceGeneration==generation else { return }
+            if event=="stopped" {
+                await self.refreshDebugFrame()
+                guard self.workspaceGeneration==generation else{return}
+                if self.debugService.state == .stopped {self.confirmHitDebugBreakpoints(body)}
+            }
+            if event=="breakpoint" {self.applyDebugBreakpointEvent(body)}
+            if event=="exited" {self.terminal.finishExternal("debug",exitCode:(body["exitCode"] as? Int).map(Int32.init))}
         } }
         let adapter=Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("woody-gdb-dap")
         if let adapter,FileManager.default.isExecutableFile(atPath:adapter.path) { debugService.adapterPath=adapter.path }
         applyTaskSettings()
+        terminal.onExternalInput={ [weak self] session,data in
+            guard let self,self.workspaceGeneration==generation else{return}
+            if session=="debug" {self.debugService.sendTerminalInput(data)}
+            else if session=="run" {self.standaloneProcess?.sendInput(data)}
+            else {self.taskService.sendInput(data)}
+        }
+        terminal.onExternalResize={ [weak self] session,columns,rows in
+            guard let self,self.workspaceGeneration==generation else{return}
+            if session=="debug" {self.debugService.resizeTerminal(rows:UInt16(clamping:rows),columns:UInt16(clamping:columns))}
+            else if session=="run" {self.standaloneProcess?.resize(rows:UInt16(clamping:rows),columns:UInt16(clamping:columns))}
+            else {self.taskService.resizeTerminal(rows:UInt16(clamping:rows),columns:UInt16(clamping:columns))}
+        }
+    }
+    func applyDebugBreakpointEvent(_ body:[String:Any]) {
+        guard let point=body["breakpoint"] as? [String:Any] else{return}
+        let sourcePath=((point["source"] as? [String:Any])?["path"] as? String).map{path in
+            (path.hasPrefix("/") ? URL(fileURLWithPath:path):root.appendingPathComponent(path)).resolvingSymlinksInPath().path
+        }
+        // Adapters may report an alias (/tmp vs /private/tmp), or only an ID.
+        // Keep the native document's canonical path while accepting that update.
+        let paths=sourcePath.flatMap{breakpointStatuses[$0] == nil ? nil:[$0]} ?? breakpointStatuses.keys.sorted()
+        for path in paths {
+            guard var records=breakpointStatuses[path],let index=records.firstIndex(where:{record in
+                if let id=point["id"] as? Int{return record["id"] as? Int==id}
+                return sourcePath==path && record["line"] as? Int==point["line"] as? Int
+            }) else{continue}
+            let oldLine=records[index]["line"] as? Int ?? 1
+            let line=point["line"] as? Int ?? oldLine
+            let verified=body["reason"] as? String != "removed" && point["verified"] as? Bool==true
+            records[index]["line"]=line;records[index]["verified"]=verified;records[index]["pending"] = !verified
+            records[index]["message"]=point["message"] as? String ?? ""
+            breakpointStatuses[path]=records
+            if line != oldLine {breakpoints[path]=Array(Set((breakpoints[path] ?? []).map{$0==oldLine ? line:$0})).sorted()}
+            if let doc=documents.first(where:{$0.url?.path==path}) {editor.send("breakpoints",payload:["id":doc.id,"breakpoints":records])}
+            break
+        }
+    }
+    func confirmHitDebugBreakpoints(_ body:[String:Any]) {
+        guard body["reason"] as? String=="breakpoint",let hits=body["hitBreakpointIds"] as? [Int],!hits.isEmpty else{return}
+        // A stopped event names the breakpoint that actually fired. LLDB may
+        // have sent an unresolved address update while loading the executable.
+        for path in Array(breakpointStatuses.keys) {
+            guard var records=breakpointStatuses[path] else{continue}
+            var changed=false
+            for index in records.indices where hits.contains(records[index]["id"] as? Int ?? -1) {
+                records[index]["verified"]=true;records[index]["pending"]=false;records[index]["message"]="";changed=true
+            }
+            if changed {
+                breakpointStatuses[path]=records
+                if let doc=documents.first(where:{$0.url?.path==path}) {editor.send("breakpoints",payload:["id":doc.id,"breakpoints":records])}
+            }
+        }
     }
     func applyTaskSettings() {
         for name in ["cmake","ninja","swift","go","python","tsc","clang","clang++","lldb-dap","dlv","openocd","gdb"] { if let path=settings.values["tools.\(name)"] as? String,!path.isEmpty { taskService.toolPaths[name]=path } }
@@ -71,29 +152,39 @@ extension WorkspaceModel {
     func runTask(_ taskID: String? = nil) {
         let id=taskID ?? selectedTask
         guard !id.isEmpty else { status.detail="Open a buildable file or configure .woody/tasks.json"; paletteVisible=true; return }
-        panelVisible=true; let task=tasks.first{$0.id==id}; panelTab=id.contains("monitor") ? "Serial" : task?.output=="pty" ? "Terminal":"Build"; output.select(panelTab)
-        currentRun=Task { do { try await saveAll(); problems.items.removeAll{$0.source=="Build"}; _=try await taskService.run(taskID:id,currentFile:activeDocument?.url,device:selectedDevice.isEmpty ? nil:selectedDevice) } catch { if !(error is CancellationError) { report(error) } } }
+        let task=tasks.first{$0.id==id},serial=id=="esp.monitor" || tasks.first(where:{$0.id==id})?.providerTask?.action=="monitor"
+        let pty=task?.output=="pty" || ["menuconfig","monitor"].contains(task?.providerTask?.action ?? "")
+        taskTerminalSession=nil
+        if serial || pty {let session=serial ? "serial":"task";if !serial{webSelectedTerminal=session};terminal.beginExternal(session,title:task?.label ?? id,directory:root);taskTerminalSession=session;lastTerminalTaskID=id}
+        setWorkbenchPanel(serial ? "Serial":pty ? "Terminal":"Build")
+        let generation=workspaceGeneration,service=taskService
+        currentRun=Task { do { try await saveAll();try Task.checkCancellation();problems.items.removeAll{$0.source=="Build"}; _=try await service.run(taskID:id,currentFile:activeDocument?.url,device:selectedDevice.isEmpty ? nil:selectedDevice) } catch { if workspaceGeneration==generation,!(error is CancellationError) { report(error) } } }
     }
     func runProgram() {
-        panelVisible=true; panelTab="Terminal"
+        webSelectedTerminal="run";setWorkbenchPanel("Terminal")
+        let generation=workspaceGeneration,service=taskService
         currentRun=Task {
             do {
-                try await saveAll()
-                let result=try await taskService.run(taskID:selectedTask,currentFile:activeDocument?.url,device:selectedDevice.isEmpty ? nil:selectedDevice)
+                try await saveAll();try Task.checkCancellation()
+                let result=try await service.run(taskID:selectedTask,currentFile:activeDocument?.url,device:selectedDevice.isEmpty ? nil:selectedDevice)
+                try Task.checkCancellation()
                 guard let executable=result.executable else { throw NSError(domain:"Woody",code:1,userInfo:[NSLocalizedDescriptionKey:"This task did not produce a runnable program. Choose a Run task for interpreted languages."]) }
-                let process=TaskProcess(); standaloneProcess=process; process.onOutput={ [weak self] text in Task { @MainActor in self?.terminal.feed(text); self?.appendOutput("Run",text) } }
+                let process=TaskProcess(); standaloneProcess=process;terminal.beginExternal("run",title:executable.lastPathComponent,directory:root)
+                process.onOutput={ [weak self] text in Task { @MainActor in guard let self,self.workspaceGeneration==generation else{return};self.terminal.feed(text,session:"run") } }
                 let execution=try await process.run(TaskProcessSpecification(executable:executable.path,directory:root,usePTY:true))
-                appendOutput("Run","\nProcess exited \(execution.exitCode)\n"); standaloneProcess=nil
-            } catch { report(error) }
+                guard workspaceGeneration==generation else{return}
+                terminal.feed("\r\nProcess exited \(execution.exitCode)\r\n",session:"run");terminal.finishExternal("run",exitCode:execution.exitCode);standaloneProcess=nil
+            } catch {if workspaceGeneration==generation,!(error is CancellationError){report(error)}}
         }
     }
     func startDebug() {
         if debugState == .stopped { Task { do { try await debugService.continueExecution() } catch { report(error) } }; return }
         guard !debugService.active else { return }
         panelVisible=true; sidebar="debug"; output.select("Debug Console"); panelTab="Debug Console"
+        let generation=workspaceGeneration,service=debugService
         currentRun=Task {
             do {
-                try await saveAll(); refreshTasks()
+                try await saveAll();try Task.checkCancellation();refreshTasks()
                 var configuration: LaunchConfiguration
                 if let selected=launches.first(where:{$0.id==selectedLaunch}) { configuration=selected }
                 else if activeDocument?.language=="python" { configuration=LaunchConfiguration(name:"Debug Current Python File",type:"woody.debugpy",program:activeDocument?.url?.path) }
@@ -101,28 +192,44 @@ extension WorkspaceModel {
                 else if selectedTask.hasPrefix("esp.") { configuration=LaunchConfiguration(name:"ESP32 JTAG",type:"woody.esp-gdb",request:"attach",preLaunchTask:"esp.flash",program:"${artifact:esp.build:symbols}") }
                 else { configuration=LaunchConfiguration(name:"Debug with LLDB",type:"woody.lldb",preLaunchTask:selectedTask.isEmpty ? nil:selectedTask,program:selectedTask.isEmpty ? activeDocument?.url?.path:"${artifact:\(selectedTask):executable}") }
                 if configuration.console==nil { configuration.console="integratedTerminal" }
-                debugService.selectedDevice=selectedDevice.isEmpty ? nil:selectedDevice
-                debugService.boardConfiguration=boardConfiguration.isEmpty ? nil:boardConfiguration
-                try await debugService.start(configuration:configuration,workspace:root,breakpoints:breakpoints,currentFile:activeDocument?.url)
-            } catch { report(error) }
+                service.selectedDevice=selectedDevice.isEmpty ? nil:selectedDevice
+                service.boardConfiguration=boardConfiguration.isEmpty ? nil:boardConfiguration
+                try await service.start(configuration:configuration,workspace:root,breakpoints:breakpoints,currentFile:activeDocument?.url)
+            } catch {if workspaceGeneration==generation,!(error is CancellationError){report(error)}}
         }
     }
     func toggleBreakpoint(_ doc: DocumentBuffer, line: Int) {
         guard let path=doc.url?.path else { return }
-        var values=breakpoints[path] ?? []; if values.contains(line) { values.removeAll{$0==line} } else { values.append(line) }; values.sort(); breakpoints[path]=values
+        var values=breakpoints[path] ?? []; if values.contains(line) { values.removeAll{$0==line} } else { values.append(line) }; values.sort(); breakpoints[path]=values;breakpointStatuses.removeValue(forKey:path)
         editor.send("breakpoints",payload:["id":doc.id,"lines":values])
-        if debugService.active { Task { do { _=try await debugService.setBreakpoints(path:path,lines:values) } catch { report(error) } } }
+        if debugService.active {syncDebugBreakpoints(path:path,lines:values,documentID:doc.id)}
+    }
+    func syncDebugBreakpoints(path:String,lines:[Int],documentID:String) {
+        let generation=workspaceGeneration,service=debugService
+        Task {do{_ = try await service.setBreakpoints(path:path,lines:lines)}catch{if workspaceGeneration==generation{report(error)}}}
     }
     func refreshDebugFrame() async {
-        do { stackFrames=try await debugService.stackTrace(); if let first=stackFrames.first { await selectFrame(first) } } catch { report(error) }
+        let generation=workspaceGeneration,service=debugService
+        do {let frames=try await service.stackTrace();guard workspaceGeneration==generation,service.state == .stopped else{return};stackFrames=frames;if let first=frames.first{await selectFrame(first)}}catch{if workspaceGeneration==generation,service.state == .stopped{report(error)}}
     }
     func selectFrame(_ frame: DebugStackFrame) async {
         selectedFrame=frame.id
         if let path=frame.path { openFile(URL(fileURLWithPath:path),position:LSPPosition(line:max(0,frame.line-1),character:max(0,frame.column-1))); if let doc=activeDocument { editor.send("execution",payload:["id":doc.id,"line":frame.line]) } }
-        do { debugScopes=try await debugService.scopes(frameID:frame.id); if let first=debugScopes.first(where:{!$0.expensive}) ?? debugScopes.first { debugVariables=try await debugService.variables(reference:first.variablesReference) } } catch { report(error) }
+        let generation=workspaceGeneration,service=debugService
+        do {
+            let scopes=try await service.scopes(frameID:frame.id)
+            guard workspaceGeneration==generation,selectedFrame==frame.id,service.state == .stopped else{return};debugScopes=scopes
+            if let first=scopes.first(where:{!$0.expensive}) ?? scopes.first {
+                webSelectedScope=first.variablesReference
+                let variables=try await service.variables(reference:first.variablesReference)
+                guard workspaceGeneration==generation,selectedFrame==frame.id,service.state == .stopped else{return};debugVariables=variables
+            }
+        }catch{if workspaceGeneration==generation,service.state == .stopped{report(error)}}
     }
     func sendTerminalInput(_ bytes: ArraySlice<UInt8>) { let value=String(decoding:bytes,as:UTF8.self); if debugService.active { debugService.sendTerminalInput(value) } else if let standaloneProcess { standaloneProcess.sendInput(value) } else { taskService.sendInput(value) } }
     func resizeTerminal(columns: Int, rows: Int) { taskService.resizeTerminal(rows:UInt16(clamping:rows),columns:UInt16(clamping:columns)); debugService.resizeTerminal(rows:UInt16(clamping:rows),columns:UInt16(clamping:columns)) }
+    func routeWebTerminalInput(_ text:String,session:String) {terminal.input(text,session:session)}
+    func routeWebTerminalResize(columns:Int,rows:Int,session:String) {terminal.resize(columns:columns,rows:rows,session:session)}
     func refreshSerialPorts() { serialPorts=ESPDeviceDiscovery.serialPorts(); if !serialPorts.contains(selectedDevice) { selectedDevice=serialPorts.first ?? "" } }
     func chooseIDF() { let panel=NSOpenPanel(); panel.canChooseDirectories=true; panel.canChooseFiles=false; panel.message="Select the ESP-IDF directory containing export.sh and tools/idf.py"; if panel.runModal() == .OK,let url=panel.url { settings.set("idf.path",value:url.path); refreshTasks(); refreshIDFTargets() } }
     func refreshIDFTargets() {
@@ -140,12 +247,13 @@ extension WorkspaceModel {
 
     func handleEditorMessage(_ kind: String, payload: [String:Any]) async {
         switch kind {
+        case "workbenchAction":await handleWorkbenchAction(payload["action"] as? String ?? "",payload["payload"] as? [String:Any] ?? [:])
         case "request":
             guard let id=payload["id"] as? String,let method=payload["method"] as? String else { return }
             do { let result=try await editorRequest(method,params:payload["params"] as? [String:Any] ?? [:]); editor.send("reply",payload:["id":id,"result":result]) }
             catch { editor.send("reply",payload:["id":id,"error":error.localizedDescription]) }
         case "summary":
-            if Date().timeIntervalSince(lastCursorUpdate)>0.07 { status.cursor="Ln \(payload["line"] as? Int ?? 1), Col \(payload["column"] as? Int ?? 1)"; lastCursorUpdate=Date() }
+            status.cursor="Ln \(payload["line"] as? Int ?? 1), Col \(payload["column"] as? Int ?? 1)"
             let from=payload["from"] as? Int ?? 0,to=payload["to"] as? Int ?? 0; status.selection=NSRange(location:from,length:max(0,to-from)); activeDocument?.selection=status.selection
         case "clean":
             if let id=payload["id"] as? String,let version=payload["version"] as? Int,let doc=documents.first(where:{$0.id==id}),doc.version==version {doc.markSaved(version:version);clearRecovery(doc);objectWillChange.send()}
@@ -154,12 +262,19 @@ extension WorkspaceModel {
         case "cold": if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),!doc.isDirty { rendererDocuments.remove(id); doc.unloadIfClean(); if let url=doc.url { await languages.closeDocument(uri:url) } }
         case "splitChanged": splitCount=payload["count"] as? Int ?? 1; activePane=payload["active"] as? Int ?? 0
         case "breakpoint": if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),let line=payload["line"] as? Int { toggleBreakpoint(doc,line:line) }
+        case "breakpointsMoved":if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),let path=doc.url?.path,let lines=payload["lines"] as? [Int],breakpoints[path] != lines {breakpoints[path]=lines;breakpointStatuses.removeValue(forKey:path);if debugService.active {syncDebugBreakpoints(path:path,lines:lines,documentID:id)}}
         case "command": if let id=payload["id"] as? String { execute(id) }
         case "error": errorMessage=payload["message"] as? String; appendOutput("Editor","JavaScript: \(payload)\n")
         default: break
         }
     }
     func editorRequest(_ method: String, params: [String:Any]) async throws -> Any {
+        switch method {
+        case "clipboard.read":return NSPasteboard.general.string(forType:.string) ?? ""
+        case "clipboard.write":NSPasteboard.general.clearContents();NSPasteboard.general.setString(params["text"] as? String ?? "",forType:.string);return true
+        case "workspace.openExternal":if let raw=params["url"] as? String,let url=URL(string:raw,relativeTo:activeDocument?.url?.deletingLastPathComponent() ?? root) {if url.isFileURL{openFile(url);return true};if ["http","https","mailto"].contains(url.scheme ?? ""){return NSWorkspace.shared.open(url)}};return false
+        default:break
+        }
         guard let id=params["id"] as? String,let doc=documents.first(where:{$0.id==id}),let uri=doc.url else { return NSNull() }
         await languageTail?.value
         let position=LSPPosition(params["position"]) ?? LSPPosition(line:0,character:0)

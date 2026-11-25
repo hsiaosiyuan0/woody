@@ -4,6 +4,9 @@ import Darwin
 public final class DebugService: @unchecked Sendable {
     public var onEvent: ((String, [String: Any]) -> Void)?
     public var onOutput: ((String) -> Void)?
+    public var onTerminalOutput: ((String) -> Void)?
+    public var onTerminalStarted: ((Int32) -> Void)?
+    public var onBreakpointsUpdated: ((String,[Int],[SourceBreakpoint]) -> Void)?
     public var onState: ((DebugSessionState) -> Void)?
     public var adapterPath: String?
     public var selectedDevice: String?
@@ -195,7 +198,9 @@ public final class DebugService: @unchecked Sendable {
     @discardableResult public func setBreakpoints(path: String, lines: [Int], conditions: [Int: String] = [:]) async throws -> [SourceBreakpoint] {
         let points = lines.sorted().map { line -> [String: Any] in var point: [String: Any] = ["line": line]; if let condition = conditions[line] { point["condition"] = condition }; return point }
         let response = try await request("setBreakpoints", ["source": ["path": path], "breakpoints": points, "sourceModified": false])
-        return (response["breakpoints"] as? [[String: Any]] ?? []).enumerated().map { SourceBreakpoint($0.element, fallbackLine: lines.indices.contains($0.offset) ? lines[$0.offset] : 1) }
+        let result=(response["breakpoints"] as? [[String: Any]] ?? []).enumerated().map { SourceBreakpoint($0.element, fallbackLine: lines.indices.contains($0.offset) ? lines[$0.offset] : 1) }
+        onBreakpointsUpdated?(path,lines,result)
+        return result
     }
     public func threads() async throws -> [DebugThread] { let body = try await request("threads"); return (body["threads"] as? [[String: Any]] ?? []).map(DebugThread.init) }
     public func stackTrace(threadID: Int? = nil, start: Int = 0, count: Int = 100) async throws -> [DebugStackFrame] {
@@ -235,18 +240,19 @@ public final class DebugService: @unchecked Sendable {
         setState(.inactive)
     }
     public func sendTerminalInput(_ text: String) { lock.withLock { terminalProcesses.last }?.sendInput(text) }
+    public func sendTerminalInput(_ data: Data) { lock.withLock { terminalProcesses.last }?.sendInput(data) }
     public func resizeTerminal(rows: UInt16, columns: UInt16) { lock.withLock { terminalProcesses.last }?.resize(rows: rows, columns: columns) }
     private func runInTerminal(_ arguments: [String: Any], workspace: URL) async throws -> [String: Any] {
         guard let args = arguments["args"] as? [String], let executable = args.first else { throw DebugServiceError.configuration("runInTerminal has no executable") }
         var env = TaskService.environment()
         for (key, value) in arguments["env"] as? [String: Any] ?? [:] { if value is NSNull { env.removeValue(forKey: key) } else if let value = value as? String { env[key] = value } }
         let process = TaskProcess()
-        process.onOutput = { [weak self] in self?.onOutput?($0) }
+        process.onOutput = { [weak self] text in guard let self else{return};if let handler=self.onTerminalOutput {handler(text)}else{self.onOutput?(text)} }
         lock.withLock { terminalProcesses.append(process) }
         let spec = TaskProcessSpecification(executable: executable, arguments: Array(args.dropFirst()), directory: URL(fileURLWithPath: arguments["cwd"] as? String ?? workspace.path), environment: env, usePTY: true)
         return try await withCheckedThrowingContinuation { continuation in
             let signal = NSLock(); var finished = false
-            process.onStarted = { pid in let first = signal.withLock { if finished { return false }; finished = true; return true }; if first { continuation.resume(returning: ["processId": Int(pid), "shellProcessId": Int(pid)]) } }
+            process.onStarted = { [weak self] pid in self?.onTerminalStarted?(pid);let first = signal.withLock { if finished { return false }; finished = true; return true }; if first { continuation.resume(returning: ["processId": Int(pid), "shellProcessId": Int(pid)]) } }
             Task { [weak self] in
                 do { _ = try await process.run(spec) }
                 catch { let first = signal.withLock { if finished { return false }; finished = true; return true }; if first { continuation.resume(throwing: error) } else { self?.reportProcessError(error) } }

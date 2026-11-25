@@ -2,7 +2,9 @@
   "name": "woody-editor",
   "private": true,
   "type": "module",
-  "scripts": {"build": "bun build src/editor.ts --target browser --format iife --minify --outdir ../Sources/WoodyApp/Resources/Editor"},
+  "scripts": {
+    "build": "bun build src/editor.ts --target browser --format iife --minify --outdir ../Sources/WoodyApp/Resources/Editor"
+  },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.0",
     "@codemirror/commands": "^6.8.0",
@@ -16,6 +18,8 @@
     "@codemirror/search": "^6.5.10",
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.37.0",
-    "@lezer/highlight": "^1.2.1"
+    "@lezer/highlight": "^1.2.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
   }
 }

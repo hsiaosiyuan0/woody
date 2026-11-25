@@ -4,7 +4,7 @@
 
 ## 1. 选定方案
 
-首发 macOS 14+、Apple Silicon。Swift 6 + SwiftUI 构建窗口、工作区和工具面板；需要精确 responder、菜单、分割和列表行为的地方使用 AppKit。代码区域使用系统 WebKit 中的 CodeMirror 6。一个工作区窗口一个 WKWebView，最多同时显示两个 EditorView；标签数量不增加 WebView 数量。
+首发 macOS 14+、Apple Silicon。Swift 6 + AppKit 构建窗口、系统菜单、原生文件对话框和进程宿主，SwiftUI 仅承载稳定 WebView。工具栏、文件树、标签页、设置及底部面板使用同一个 WKWebView 中的 Web 工作区；代码区域使用 CodeMirror 6。一个工作区窗口一个 WKWebView，最多同时显示两个 EditorView；标签数量不增加 WebView 数量。
 
 宿主使用 Swift 实现文档镜像、进程管理、LSP、DAP、任务图和配置。插件只提供策略、语言/工具元数据和扩展功能：轻量逻辑运行在按需启动的 QuickJS helper，Go 插件以 stdio sidecar 工作。主题、快捷键和纯声明贡献不启动插件进程。构建器、语言服务器和 debug adapter 由宿主直接管理，不经多层插件转发字节流。
 
@@ -14,8 +14,8 @@
 
 ```mermaid
 flowchart TB
-  User[键盘 / 指针 / IME] --> Native[SwiftUI + AppKit Shell]
-  User --> Surface[单个 WKWebView / 窗口\nCodeMirror 6 · 最多两个可见 pane]
+  User[键盘 / 指针 / IME] --> Native[AppKit 窗口 / 系统菜单 / 文件对话框]
+  User --> Surface[单个 WKWebView / 窗口\nWeb 工作区 · CodeMirror 6 · xterm.js]
   Native <--> Commands[CommandRegistry / ContextKeyService]
   Surface <-->|有版本的增量消息| Bridge[EditorBridge]
   Bridge <--> Docs[DocumentService\n增量镜像 · recovery · 文件保存]
@@ -145,7 +145,7 @@ ThemeService 加载一个 token source，生成 native NSColor/SwiftUI Color 与
 
 输出用有字节/行数上限的 ring buffer，磁盘日志按上限轮转并显示保留范围；native 面板最多 30Hz 批量刷新，不能每行一次 SwiftUI diff。debug 变量树分页/按展开请求，禁止 stop 时递归展开整个 heap。LSP 与 grammar 按需启用、后台索引并发受限，见 [语言服务](05-language-services.md) 和 [性能计划](06-performance-plan.md)。
 
-交互任务使用原生 SwiftTerm AppKit `TerminalView` 候选，与 ProcessSupervisor 的 PTY 后端连接；只为 menuconfig、monitor、调试目标等任务提供终端，不首发通用 shell 产品。终端出现不创建第二个 WKWebView；ANSI/输入/resize/scrollback 由终端库与宿主明确分工，进程所有权仍属于 Supervisor。发布前固定兼容 macOS14 与所选 Swift 版本的 release，不直接依赖浮动 main。[SwiftTerm 官方仓库](https://github.com/migueldeicaza/SwiftTerm)
+终端使用同一 WKWebView 内的 xterm.js，按需启动工作区登录 zsh。shell、交互任务、运行目标、调试目标和串口拥有独立会话与有界 scrollback，构建与调试器日志另行分通道；串口监视入口仅在 ESP 工程显示。原生 TaskProcess 创建 session / PTY，通过立即 exec 的微型 C host 在 Darwin 上附着 controlling terminal，处理有序 stdin、resize、信号和进程清理。切换工作区会终止旧进程、清空终端会话，并拒绝旧任务迟到的输出。终端出现不创建第二个 WKWebView。
 
 ## 7. 错误与恢复路径
 

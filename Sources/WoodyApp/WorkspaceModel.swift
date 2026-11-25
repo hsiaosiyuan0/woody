@@ -43,7 +43,28 @@ import WoodyCore
     let status = EditorStatus()
     let output = OutputStore()
     let problems = ProblemsStore()
-    let terminal = TerminalStore()
+    let terminal = WebTerminalStore()
+    var webSubscriptions=Set<AnyCancellable>()
+    var webPublishTask:Task<Void,Never>?
+    var webFocusContext="editor"
+    var webFileIndex=[String]()
+    var webIndexDirty=true
+    var webSettingsDirty=true
+    var webSettingsCache=[String:Any]()
+    var workspaceGeneration=UUID()
+    var changingWorkspace=false
+    var webTreeChildren=[String:[FileItem]]()
+    var webExpandedDirectories=Set<String>()
+    var webLoadingDirectories=Set<String>()
+    var webVariableChildren=[String:[[String:Any]]]()
+    var webSelectedScope:Int?
+    var webSearchQuery=""
+    var webSelectedTerminal="shell"
+    var webWindowDragOrigin:NSPoint?
+    var webWindowDragMouse:NSPoint?
+    var taskTerminalSession:String?
+    var lastTerminalTaskID:String?
+    var breakpointStatuses=[String:[[String:Any]]]()
     let languages = LanguageServiceManager()
     let plugins: PluginManager
     var taskService: TaskService
@@ -58,7 +79,6 @@ import WoodyCore
     var benchmarkStarted = false
     var settingsObservation: AnyCancellable?
     var pluginObservation: AnyCancellable?
-    var lastCursorUpdate = Date.distantPast
     let recoveryQueue = DispatchQueue(label:"woody.recovery",qos:.utility)
     var recoveryTimer: Task<Void,Never>?
     var originalContents: [String:Date] = [:]
@@ -94,6 +114,7 @@ import WoodyCore
         plugins.onHostRequest = { [weak self] method,params in guard let self else { throw CancellationError() }; return try await self.pluginHostRequest(method,params:params) }
         plugins.onContributionsChanged = { [weak self] in self?.refreshPluginContributions() }
         configureTaskService()
+        configureWebWorkbench()
         Task {
             await languages.setCallbacks(onDiagnostics:{ [weak self] uri,items,version in
                 Task { @MainActor in
@@ -125,7 +146,16 @@ import WoodyCore
     func openWorkspace(_ url: URL, restoring: Bool = false) async {
         if workspace?.standardizedFileURL == url.standardizedFileURL { return }
         if !restoring, !(await canCloseWorkspace()) { return }
-        taskService.cancel();for process in pluginProcesses.values{process.cancel()};pluginProcesses.removeAll(); await debugService.stop(); await languages.shutdown(); await plugins.shutdown()
+        changingWorkspace=true
+        defer{changingWorkspace=false;scheduleWorkbenchUpdate()}
+        panelVisible=false;panelTab="Build"
+        workspaceGeneration=UUID()
+        currentRun?.cancel();taskService.cancel();standaloneProcess?.cancel()
+        for process in pluginProcesses.values{process.cancel()};pluginProcesses.removeAll()
+        await debugService.stop();await currentRun?.value;currentRun=nil;standaloneProcess=nil
+        await terminal.resetWorkspace();await languages.shutdown();await plugins.shutdown()
+        webTreeChildren.removeAll();webExpandedDirectories.removeAll();webLoadingDirectories.removeAll();webVariableChildren.removeAll();webIndexDirty=true;webSettingsDirty=true;webSelectedTerminal="shell";taskTerminalSession=nil;lastTerminalTaskID=nil;breakpointStatuses.removeAll()
+        taskRunning=false;taskState="Ready";debugState = .inactive;stackFrames=[];debugScopes=[];debugVariables=[];selectedFrame=nil;webSelectedScope=nil
         for doc in documents { editor.send("close",payload:["id":doc.id]) }
         documents=[]; activeID=nil; paneDocuments=[:]
         workspace=url.resolvingSymlinksInPath(); settings.reload(workspace:workspace)
@@ -146,8 +176,9 @@ import WoodyCore
 
     func refreshFiles() {
         guard let workspace else { return }
-        Task { let items=await Task.detached(priority:.userInitiated){FileItem.children(workspace)}.value; rootItems=items }
-        Task { let files=await Task.detached(priority:.utility){FileItem.files(workspace)}.value; fileIndex=files }
+        let generation=workspaceGeneration
+        Task { let items=await Task.detached(priority:.userInitiated){FileItem.children(workspace)}.value;guard workspaceGeneration==generation else{return};rootItems=items }
+        Task { let files=await Task.detached(priority:.utility){FileItem.files(workspace)}.value;guard workspaceGeneration==generation else{return};fileIndex=files }
     }
     func newFile() { let doc=DocumentBuffer(); documents.append(doc); activate(doc); persistSession() }
     func openFile(_ url: URL, focus: Bool = true, position: LSPPosition? = nil, full: Bool = false) {
@@ -174,7 +205,8 @@ import WoodyCore
         var payload:[String:Any]=["id":doc.id,"uri":doc.url?.absoluteString ?? "untitled:\(doc.id)","version":doc.version,"savedVersion":doc.savedVersion,"language":doc.language,"pane":activePane,"readOnly":doc.isRangePreview,"large":doc.isLarge]
         if !rendererDocuments.contains(doc.id) { payload["text"]=doc.text;rendererDocuments.insert(doc.id) }
         editor.send("open",payload:payload)
-        editor.send("breakpoints",payload:["id":doc.id,"lines":breakpoints[doc.url?.path ?? ""] ?? []])
+        if let records=breakpointStatuses[doc.url?.path ?? ""] {editor.send("breakpoints",payload:["id":doc.id,"breakpoints":records])}
+        else {editor.send("breakpoints",payload:["id":doc.id,"lines":breakpoints[doc.url?.path ?? ""] ?? []])}
         if let position { editor.send("reveal",payload:["id":doc.id,"position":position.json]) }
         connectLanguage(doc); refreshTasks()
         if let workspace { Task { await plugins.activateForLanguage(doc.language,workspace:workspace) } }
@@ -193,7 +225,11 @@ import WoodyCore
     }
     func editorDidBecomeReady() {
         rendererDocuments.removeAll();activePane=0;splitCount=1
+        webIndexDirty=true
         editor.send("configure",payload:settings.editorConfiguration())
+        editor.send("workbench",payload:workbenchSnapshot())
+        for (channel,text) in output.snapshots {editor.send("workbenchOutput",payload:["channel":channel,"text":text])}
+        terminal.replay()
         if let doc=activeDocument { activate(doc) }
         if startupDone { startSmokeIfRequested(); startBenchmarkIfRequested() }
     }

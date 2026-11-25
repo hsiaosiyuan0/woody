@@ -46,7 +46,7 @@ extension WorkspaceModel {
         case "woody.esp.flash": runTask("esp.flash")
         case "woody.esp.monitor": runTask("esp.monitor")
         case "woody.esp.menuconfig": runTask("esp.menuconfig")
-        case "woody.settings": settingsVisible=true
+        case "woody.settings": webSettingsDirty=true;settingsVisible=true
         case "woody.language.tools": languageToolsVisible=true; Task { await refreshTools() }
         case "woody.language.restart": Task { await languages.restartAll(); if let doc=activeDocument { connectLanguage(doc) } }
         case "woody.keybindings.open": openConfiguration(settings.userDirectory.appendingPathComponent("keybindings.json"),template:["version":"1","bindings":[]])
@@ -88,12 +88,13 @@ extension WorkspaceModel {
         if model.paletteVisible { if event.keyCode==53 { model.paletteVisible=false; model.editor.send("focus"); return nil }; return event }
         if model.settingsVisible || model.languageToolsVisible { return event }
         let focused=model.editor.hasFocus
-        if focused,event.modifierFlags.intersection([.command,.control,.option]).isEmpty { return event }
+        let functionKey:Set<UInt16>=[122,120,99,118,96,97,98,100,101,109,103,111]
+        if (focused || ["input","terminal"].contains(model.webFocusContext)),!functionKey.contains(event.keyCode),event.modifierFlags.intersection([.command,.control,.option]).isEmpty { return event }
         let key=normalized(event)
         let prefix=(chord != nil && Date()<chordDeadline) ? chord!+" ":""
         chord=nil
         let match=prefix+key
-        let context:[String:String]=["editorFocus":String(focused),"inputFocus":String(!focused && event.window?.firstResponder is NSTextView),"workspaceOpen":String(model.workspace != nil || model.activeDocument != nil),"debugState":model.debugState.rawValue,"terminalFocus":String(model.panelTab=="Terminal"),"suggestVisible":"false","paletteVisible":"false","editorLangId":model.activeDocument?.language ?? "plaintext","deviceConnected":String(!model.selectedDevice.isEmpty)]
+        let context:[String:String]=["editorFocus":String(focused),"inputFocus":String(model.webFocusContext=="input"),"workspaceOpen":String(model.workspace != nil || model.activeDocument != nil),"debugState":model.debugState.rawValue,"terminalFocus":String(model.webFocusContext=="terminal"),"suggestVisible":"false","paletteVisible":"false","editorLangId":model.activeDocument?.language ?? "plaintext","deviceConnected":String(!model.selectedDevice.isEmpty)]
         let bindings=model.settings.bindings().reversed()
         var disabled=Set<String>()
         var suppressBuiltIn=false

@@ -6,19 +6,18 @@ cd "$project_dir"
 if [[ ! -d Editor/node_modules ]]; then (cd Editor && bun install --frozen-lockfile); fi
 (cd Editor && bun run build)
 Runtimes/QuickJSHost/build.sh "$project_dir/.build/tools/woody-quickjs-host"
+Runtimes/PTYHost/build.sh "$project_dir/.build/tools/woody-pty-host"
 Extensions/build.sh
 mkdir -p .build/tools
 swift scripts/create-icon.swift "$project_dir/.build/tools/Woody.icns"
 (cd Adapters/GDBMI && go build -trimpath -o "$project_dir/.build/tools/woody-gdb-dap" .)
 swift build -c "$configuration"
 binary_dir="$(swift build -c "$configuration" --show-bin-path)"
-app_dir="$project_dir/dist/Woody.app"
+app_dir="${WOODY_APP_OUTPUT:-$project_dir/dist/Woody.app}"
 mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources/Extensions" "$app_dir/Contents/Resources/Tools"
 cp "$binary_dir/Woody" "$app_dir/Contents/MacOS/Woody"
-cp .build/tools/woody-quickjs-host .build/tools/woody-gdb-dap "$app_dir/Contents/MacOS/"
-for resource_bundle in "$binary_dir"/*.bundle(N); do
-  ditto "$resource_bundle" "$app_dir/Contents/Resources/${resource_bundle:t}"
-done
+cp .build/tools/woody-quickjs-host .build/tools/woody-gdb-dap .build/tools/woody-pty-host "$app_dir/Contents/MacOS/"
+ditto "$binary_dir/Woody_WoodyApp.bundle" "$app_dir/Contents/Resources/Woody_WoodyApp.bundle"
 for extension_dir in Extensions/woody.*(/N); do
   ditto "$extension_dir" "$app_dir/Contents/Resources/Extensions/${extension_dir:t}"
 done

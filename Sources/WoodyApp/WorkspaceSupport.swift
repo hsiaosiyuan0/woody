@@ -31,7 +31,10 @@ struct ProblemItem: Identifiable {
 @MainActor final class OutputStore: ObservableObject {
     @Published var text = ""
     @Published var channel = "Build"
-    @Published var channels: [String] = ["Build","Debug Console","Serial","Extensions","Editor"]
+    @Published var channels: [String] = ["Build","Debug Console","Extensions","Editor"]
+    var onBatch:((String,String)->Void)?
+    var onClear:((String)->Void)?
+    var snapshots:[String:String]{buffers}
     private var buffers: [String:String] = [:]
     private var pending: [String:String] = [:]
     private var flushTask: Task<Void,Never>?
@@ -49,6 +52,7 @@ struct ProblemItem: Identifiable {
             var buffer = (buffers[key] ?? "") + value
             if buffer.utf8.count > 2*1024*1024 { buffer = "[Earlier output removed from the display; see saved logs]\n" + String(buffer.suffix(1024*1024)) }
             buffers[key] = buffer
+            onBatch?(key,value)
             let file = logs.appendingPathComponent(key.replacingOccurrences(of:"/",with:"-")+".log")
             let data = Data(value.utf8)
             logQueue.async {
@@ -65,7 +69,7 @@ struct ProblemItem: Identifiable {
         text = buffers[channel] ?? ""
     }
     func select(_ value: String) { channel=value; text=buffers[value] ?? "" }
-    func clear() { buffers[channel]=""; text="" }
+    func clear(_ selected:String?=nil) {let target=selected ?? channel;buffers[target]="";pending.removeValue(forKey:target);if target==channel{text=""};onClear?(target)}
     func revealLogs() { NSWorkspace.shared.open(logs) }
 }
 

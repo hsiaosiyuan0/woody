@@ -21,6 +21,7 @@ actor BuildResourcePool {
 public final class TaskService: @unchecked Sendable {
     public let workspace: URL
     public var onOutput: ((String) -> Void)?
+    public var onTaskOutput: ((String, String, Bool) -> Void)?
     public var onState: ((TaskRunState) -> Void)?
     public var onDiagnostic: ((BuildDiagnostic) -> Void)?
     public var toolPaths: [String: String] = [:]
@@ -50,6 +51,7 @@ public final class TaskService: @unchecked Sendable {
     private var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return isCancelled }
     public func cancel() { lock.lock(); isCancelled = true; let process = runningProcess; lock.unlock(); process?.cancel() }
     public func sendInput(_ text: String) { activeProcess?.sendInput(text) }
+    public func sendInput(_ data: Data) { activeProcess?.sendInput(data) }
     public func resizeTerminal(rows: UInt16, columns: UInt16) { activeProcess?.resize(rows: rows, columns: columns) }
 
     public func tasks() throws -> [WorkspaceTask] {
@@ -135,12 +137,13 @@ public final class TaskService: @unchecked Sendable {
                             for (key, value) in env { if let value { spec.environment[key] = try expand(value, file: currentFile, device: device, artifacts: artifacts) } else { spec.environment.removeValue(forKey: key) } }
                         }
                         setState(.running(current.label))
-                        onOutput?("$ \(spec.executable) \(spec.arguments.map(Self.displayArgument).joined(separator: " "))\n")
+                        let commandText="$ \(spec.executable) \(spec.arguments.map(Self.displayArgument).joined(separator: " "))\n"
+                        onOutput?(commandText);onTaskOutput?(current.id,commandText,false)
                         let process = TaskProcess()
                         var partial = ""
                         process.onOutput = { [weak self] chunk in
                             guard let self else { return }
-                            self.onOutput?(chunk); partial += chunk
+                            self.onOutput?(chunk);self.onTaskOutput?(current.id,chunk,spec.usePTY); partial += chunk
                             while let newline = partial.firstIndex(of: "\n") {
                                 let line = String(partial[..<newline]); partial.removeSubrange(...newline)
                                 self.parseDiagnostic(line, taskID: current.id, directory: spec.directory)
@@ -169,11 +172,12 @@ public final class TaskService: @unchecked Sendable {
             }
             let result = BuildResult(runID: runID, artifacts: artifacts)
             storeResult(result)
-            setState(.succeeded(task.label)); onOutput?("\n✓ \(task.label) completed · exit 0\n")
+            let success="\n✓ \(task.label) completed · exit 0\n"
+            setState(.succeeded(task.label));onOutput?(success);onTaskOutput?(task.id,success,false)
             return result
         } catch {
-            if cancelled || Task.isCancelled || (error as? TaskServiceError).map({ if case .cancelled = $0 { return true }; return false }) == true { setState(.cancelled); onOutput?("\nTask cancelled.\n"); throw TaskServiceError.cancelled }
-            setState(.failed(error.localizedDescription)); onOutput?("\n✗ \(error.localizedDescription)\n"); throw error
+            if cancelled || Task.isCancelled || (error as? TaskServiceError).map({ if case .cancelled = $0 { return true }; return false }) == true { setState(.cancelled);onOutput?("\nTask cancelled.\n");onTaskOutput?(task.id,"\nTask cancelled.\n",false);throw TaskServiceError.cancelled }
+            let failure="\n✗ \(error.localizedDescription)\n";setState(.failed(error.localizedDescription));onOutput?(failure);onTaskOutput?(task.id,failure,false);throw error
         }
     }
 

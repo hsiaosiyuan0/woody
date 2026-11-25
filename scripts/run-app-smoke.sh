@@ -3,7 +3,13 @@ set -euo pipefail
 project_dir="${0:A:h:h}"
 app_bundle="${WOODY_APP_BUNDLE:-$project_dir/dist/Woody.app}"
 extra_arguments=()
-if [[ "${1:-}" == "--native-ime" ]]; then extra_arguments+=(--smoke-native-ime); fi
+for argument in "$@"; do
+  case "$argument" in
+    --native-ime) extra_arguments+=(--smoke-native-ime) ;;
+    --allow-occluded) extra_arguments+=(--smoke-allow-occluded) ;;
+    *) print -u2 "Unknown smoke option: $argument"; exit 2 ;;
+  esac
+done
 work_dir="$(mktemp -d /tmp/woody-app-smoke.XXXXXX)"
 mkdir -p "$work_dir/project"
 cp "$project_dir/Fixtures/native/main.c" "$project_dir/Fixtures/native/CMakeLists.txt" "$work_dir/project/"

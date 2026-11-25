@@ -10,7 +10,6 @@ destination.mkdir(parents=True, exist_ok=True)
 sources = {
     "QuickJS.txt": root / "Vendor/QuickJS/LICENSE",
     "OneDarkPro.txt": root / "Extensions/woody.theme/LICENSE.txt",
-    "SwiftTerm.txt": root / ".build/checkouts/SwiftTerm/LICENSE",
 }
 for source in (root / "Editor/node_modules").glob("**/LICENSE"):
     name = str(source.parent.relative_to(root / "Editor/node_modules")).replace("/", "_")

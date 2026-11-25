@@ -113,19 +113,45 @@ extension WorkspaceModel {
                     guard count>0 else {throw smokeError("The App LSP request returned no completions")}
                     checks["appLSPCompletionCount"]=count;checks["languageURI"]=uri.absoluteString
                 }
+                try await smokeWebWorkbench(doc,original:original,reportPath:reportPath,checks:&checks)
+                let retiredTaskOutput=taskService.onTaskOutput
                 guard !problems.items.contains(where:{$0.url==doc.url && $0.severity==1}) else {throw smokeError("Rapid edits and undo retained stale language diagnostics before build")}
                 checks["rapidUndoDiagnosticsCleared"]=true
                 execute("woody.build");await currentRun?.value
                 guard taskService.lastResult?.exitCode==0,taskService.lastResult?.executable != nil else {throw smokeError("The App Build action produced no executable")}
                 checks["appBuildAction"]=true
-                toggleBreakpoint(doc,line:4);execute("woody.debug.start");await currentRun?.value
+                try await smokeClickBreakpoint(doc,line:4)
+                try await smokeWait("Native breakpoint before debug") {self.breakpoints[url.path]==[4]}
+                guard editor.hasFocus,let debugKey=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,characters:String(UnicodeScalar(UInt32(NSF5FunctionKey))!),charactersIgnoringModifiers:String(UnicodeScalar(UInt32(NSF5FunctionKey))!),isARepeat:false,keyCode:96) else {throw smokeError("Could not post F5 to the focused editor")}
+                NSApp.postEvent(debugKey,atStart:false)
                 let deadline=Date().addingTimeInterval(15)
                 while debugService.state != .stopped && Date()<deadline {try await Task.sleep(nanoseconds:50_000_000)}
                 guard debugService.state == .stopped else {throw smokeError("The App debugger did not stop at the breakpoint")}
+                checks["nativeF5AndDOMBreakpoint"]=true
                 await refreshDebugFrame()
                 let evaluation=try await debugService.evaluate("a + b",frameID:selectedFrame)
                 guard evaluation.result.contains("42"),!debugVariables.isEmpty else {throw smokeError("The App debugger did not populate variables / evaluation")}
                 checks["appDebugVariables"]=debugVariables.map{["name":$0.name,"value":$0.value]};checks["appDebugEvaluation"]=evaluation.result
+                var debugDOM=[String:Any]()
+                do {
+                    try await smokeWait("Paused debugger Web metadata, verified breakpoint and execution line") {
+                        debugDOM=try await self.smokeDOM(#"""
+                        const variables=[...document.querySelectorAll('#wb-debug-variables .wb-variable-row')].map(row=>({name:row.querySelector('.wb-variable-name')?.textContent.trim(),value:row.querySelector('.wb-variable-value')?.textContent.trim()}));
+                        const executionLines=[...document.querySelectorAll('#editors .execution-line')].map(el=>el.textContent);
+                        const markers=[...document.querySelectorAll('#editors [data-breakpoint-line="4"]')].map(el=>({line:Number(el.dataset.breakpointLine),state:el.dataset.state,title:el.title}));
+                        return {state:document.querySelector('#wb-debug-state')?.textContent.trim(),variables,variablesText:document.querySelector('#wb-debug-variables')?.textContent,framesText:document.querySelector('#wb-debug-frames')?.textContent,executionLines,markers,documentVisibility:document.visibilityState,correctExecution:executionLines.some(text=>/\bresult\s*=\s*a\s*\+\s*b\b/.test(text)),verifiedLine4:markers.some(marker=>marker.state==='verified')};
+                        """#) as? [String:Any] ?? [:]
+                        let variables=debugDOM["variables"] as? [[String:String]] ?? []
+                        return debugDOM["state"] as? String=="Paused" && variables.contains(where:{$0["name"]=="a" && $0["value"]=="19"}) && variables.contains(where:{$0["name"]=="b" && $0["value"]=="23"}) && debugDOM["correctExecution"] as? Bool==true && debugDOM["verifiedLine4"] as? Bool==true
+                    }
+                    checks["debugWorkbenchDOM"]=debugDOM
+                    let debugImage=URL(fileURLWithPath:reportPath).deletingLastPathComponent().appendingPathComponent("debug-editor.png")
+                    try await editor.saveSnapshot(to:debugImage);checks["debugEditorSnapshot"]=debugImage.path
+                } catch {
+                    checks["debugWorkbenchDOM"]=debugDOM
+                    checks["debugModelState"]=debugState.rawValue;checks["debugCoreState"]=debugService.state.rawValue
+                    throw error
+                }
                 if let path=Self.argument("--smoke-debug-window") {try await Task.sleep(nanoseconds:150_000_000);try captureWindow(path)}
                 try await debugService.stepOver()
                 try await Task.sleep(nanoseconds:180_000_000)
@@ -153,6 +179,9 @@ extension WorkspaceModel {
                 while debugService.active && Date()<providerExit {try await Task.sleep(nanoseconds:30_000_000)}
                 guard !debugService.active else {throw smokeError("The extension debug target did not exit")}
                 checks["extensionBuildDebugProviders"]=["buildRunId":providerBuild.runID,"program":pluginProgram.path,"evaluation":pluginValue.result,"stepLine":5]
+                let shellAfterDebug=try await smokeShellSnapshot()["text"] as? String ?? ""
+                guard !shellAfterDebug.contains("Woody native fixture: 42"),!shellAfterDebug.contains("Target exited:"),!shellAfterDebug.contains("Build native fixture completed") else {throw smokeError("Build or debugger output leaked into the interactive shell")}
+                checks["actualBuildDebugShellIsolation"]=true
                 await languageTail?.value
                 try await Task.sleep(nanoseconds:500_000_000)
                 checks["finalProblems"]=problems.items.map{["path":$0.url.path,"line":$0.line,"message":$0.message,"severity":$0.severity,"source":$0.source] as [String:Any]}
@@ -170,6 +199,7 @@ extension WorkspaceModel {
                 guard Bundle.woodyResources.bundleURL.resolvingSymlinksInPath().path.hasPrefix(bundleRoot),builtIns.count==3,
                       builtIns.allSatisfy({$0.directory.resolvingSymlinksInPath().path.hasPrefix(bundleRoot)}) else {throw smokeError("Release resources or bundled extensions resolved outside the App")}
                 #endif
+                try await smokeWorkspaceTerminalReset(retiredTaskOutput,reportPath:reportPath,checks:&checks)
                 checks["passed"]=true;checks["runtime"]="SwiftUI/AppKit + WKWebView + CodeMirror 6";checks["pluginProcesses"]=plugins.activeProcessIDs
                 try JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:reportPath),options:.atomic)
                 print("WOODY_APP_SMOKE_PASS \(reportPath)")
@@ -180,6 +210,308 @@ extension WorkspaceModel {
             }
             if !ProcessInfo.processInfo.arguments.contains("--keep-open") {NSApp.terminate(nil)}
         }
+    }
+    private func smokeWait(_ description:String,timeout:TimeInterval=8,_ condition:@MainActor () async throws -> Bool) async throws {
+        let deadline=Date().addingTimeInterval(timeout)
+        while true {
+            if try await condition() {return}
+            guard Date()<deadline else {throw smokeError("Timed out: \(description)")}
+            try await Task.sleep(nanoseconds:40_000_000)
+        }
+    }
+    private func smokeDOM(_ script:String,arguments:[String:Any]=[:]) async throws -> Any? {
+        try await editor.webView.callAsyncJavaScript(script,arguments:arguments,in:nil,contentWorld:.page)
+    }
+    private func smokeClickBreakpoint(_ doc:DocumentBuffer,line:Int,number:Bool=false) async throws {
+        _=try await editor.call("reveal",payload:["id":doc.id,"position":["line":line-1,"character":0]])
+        try await smokeWait("Visible breakpoint target at line \(line)") {
+            let result=try await self.smokeDOM(#"""
+            const pane=document.querySelector('#editors .pane');
+            const target=number ? [...pane.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(e=>e.textContent.trim()===String(line)&&getComputedStyle(e).visibility!=='hidden') : pane.querySelector('[data-breakpoint-line="'+line+'"]');
+            if(!target)return false;
+            const r=target.getBoundingClientRect();return r.width>0&&r.height>0;
+            """#,arguments:["line":line,"number":number])
+            return result as? Bool==true
+        }
+        let result=try await smokeDOM(#"""
+        const pane=document.querySelector('#editors .pane');
+        const target=number ? [...pane.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(e=>e.textContent.trim()===String(line)&&getComputedStyle(e).visibility!=='hidden') : pane.querySelector('[data-breakpoint-line="'+line+'"]');
+        if(!target)throw Error('Breakpoint click target disappeared');
+        const r=target.getBoundingClientRect(),point={clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0,buttons:1,bubbles:true,cancelable:true};
+        target.dispatchEvent(new MouseEvent('mousedown',point));
+        target.dispatchEvent(new MouseEvent('mouseup',{...point,buttons:0}));
+        return true;
+        """#,arguments:["line":line,"number":number])
+        guard result as? Bool==true else {throw smokeError("The breakpoint DOM click did not dispatch")}
+    }
+    private func smokePanelClick(_ tab:String) async throws {
+        let clicked=try await smokeDOM(#"""
+        const button=[...document.querySelectorAll('[data-panel-tab]')].find(e=>e.dataset.panelTab===tab);
+        if(!button)throw Error('Missing panel tab '+tab);
+        button.click();return true;
+        """#,arguments:["tab":tab])
+        guard clicked as? Bool==true else {throw smokeError("Could not click the \(tab) panel")}
+        try await smokeWait("Native and Web \(tab) panel selection") {
+            let state=try await self.editor.call("workbenchStats") as? [String:Any] ?? [:]
+            return self.panelVisible && self.panelTab==tab && state["panelTab"] as? String==tab && state["panelVisible"] as? Bool==true
+        }
+    }
+    private func smokeShellSnapshot() async throws -> [String:Any] {
+        let statistics=try await editor.call("stats") as? [String:Any] ?? [:]
+        let state=statistics["terminal"] as? [String:Any] ?? [:]
+        return (state["sessions"] as? [[String:Any]] ?? []).first(where:{$0["id"] as? String=="shell"}) ?? [:]
+    }
+    private func smokeEditorMenu(_ label:String) async throws {
+        let opened=try await smokeDOM(#"""
+        const line=document.querySelector('#editors .pane .cm-content .cm-line');
+        if(!line)throw Error('No editor line for context menu');
+        const r=line.getBoundingClientRect();
+        line.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:0,bubbles:true,cancelable:true,clientX:r.left+12,clientY:r.top+r.height/2}));
+        return !!document.querySelector('.woody-editor-menu');
+        """#)
+        guard opened as? Bool==true else {throw smokeError("Editor right-click did not open the custom menu")}
+        let clicked=try await smokeDOM(#"""
+        const button=[...document.querySelectorAll('.woody-editor-menu button')].find(e=>e.querySelector('.ei-menu-label')?.textContent===label);
+        if(!button||button.disabled)throw Error('Unavailable context action '+label);
+        button.click();return true;
+        """#,arguments:["label":label])
+        guard clicked as? Bool==true else {throw smokeError("Editor context action \(label) did not dispatch")}
+    }
+    private func smokeWebWorkbench(_ doc:DocumentBuffer,original:String,reportPath:String,checks:inout [String:Any]) async throws {
+        guard let path=doc.url?.path,!isESPWorkspace else {throw smokeError("Workbench smoke requires the normal native fixture")}
+        guard (breakpoints[path] ?? []).isEmpty else {throw smokeError("Workbench smoke requires an empty initial breakpoint set")}
+        sidebar="files";sidebarVisible=true;setWorkbenchPanel("Build");scheduleWorkbenchUpdate()
+        try await smokeWait("Compact Web workbench layout") {
+            let state=try await self.editor.call("workbenchStats") as? [String:Any] ?? [:]
+            let height=(state["toolbarHeight"] as? NSNumber)?.doubleValue ?? 0
+            return state["sidebarVisible"] as? Bool==true && height>0 && state["panelTab"] as? String=="Build" && state["panelVisible"] as? Bool==true
+        }
+        let layout=try await editor.call("workbenchStats") as? [String:Any] ?? [:]
+        let toolbar=(layout["toolbarHeight"] as? NSNumber)?.doubleValue ?? 0,side=(layout["sidebarWidth"] as? NSNumber)?.doubleValue ?? 0,tabs=(layout["tabsHeight"] as? NSNumber)?.doubleValue ?? 0
+        guard layout["nativeSelectCount"] as? Int==0,toolbar>0,toolbar<=40,side>=164,side<=230,tabs>0,tabs<=34 else {throw smokeError("Workbench is not compact or retains native select controls: \(layout)")}
+        guard layout["serialVisible"] as? Bool==false,!(layout["visiblePanelTabs"] as? [String] ?? []).contains("Serial") else {throw smokeError("A normal workspace exposes the Serial Monitor tab")}
+        checks["compactWebWorkbench"]=layout
+        let screenshots=URL(fileURLWithPath:reportPath).deletingLastPathComponent()
+        let workbenchImage=screenshots.appendingPathComponent("workbench.png")
+        try await editor.saveSnapshot(to:workbenchImage);checks["workbenchSnapshot"]=workbenchImage.path
+
+        try await smokeClickBreakpoint(doc,line:4)
+        try await smokeWait("Gutter click reaches Native breakpoint model") {self.breakpoints[path]==[4]}
+        try await smokeClickBreakpoint(doc,line:4,number:true)
+        try await smokeWait("Line number click removes Native breakpoint") {(self.breakpoints[path] ?? []).isEmpty}
+        try await smokeClickBreakpoint(doc,line:4)
+        try await smokeWait("Breakpoint re-added before line edit") {self.breakpoints[path]==[4]}
+        _=try await editor.call("reveal",payload:["id":doc.id,"offset":0])
+        _=try await editor.call("command",payload:["id":"woody.editor.insert","args":["text":"// Woody breakpoint mapping\n"]]);try await editor.flush()
+        try await smokeWait("Edited breakpoint line maps to Native line 5") {self.breakpoints[path]==[5]}
+        _=try await editor.call("command",payload:["id":"woody.editor.undo"]);try await editor.flush()
+        try await smokeWait("Undo restores Native breakpoint line 4") {self.breakpoints[path]==[4] && doc.text==original && !doc.isDirty}
+        let breakpointStats=try await editor.call("stats") as? [String:Any] ?? [:]
+        let records=(breakpointStats["paneStates"] as? [[String:Any]] ?? []).first?["breakpoints"] as? [[String:Any]] ?? []
+        guard records.count==1,records.first?["line"] as? Int==4 else {throw smokeError("Native and rendered breakpoint positions disagree after undo")}
+        try await smokeClickBreakpoint(doc,line:4,number:true)
+        try await smokeWait("Breakpoint test cleanup") {(self.breakpoints[path] ?? []).isEmpty}
+        checks["gutterAndLineNumberNativeBreakpoints"]=true;checks["breakpointInsertUndoMapping"]=true
+
+        try await smokeNativeContextClipboard(doc,original:original,checks:&checks)
+        await languageTail?.value
+        _=try await editor.call("reveal",payload:["id":doc.id,"position":["line":8,"character":17]])
+        do {
+        let moved=try await smokeDOM(#"""
+        const line=[...document.querySelectorAll('#editors .pane .cm-content .cm-line')].find(e=>/\banswer\s*=\s*add\s*\(/.test(e.textContent));
+        if(!line)throw Error('No add invocation in the rendered fixture');
+        const offset=line.textContent.search(/\badd\s*\(/)+1,walker=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);
+        let node,count=0,range=null;
+        while(node=walker.nextNode()){if(count+node.textContent.length>offset){range=document.createRange();range.setStart(node,offset-count);range.setEnd(node,Math.min(node.textContent.length,offset-count+1));break;}count+=node.textContent.length;}
+        if(!range)throw Error('Could not locate hover symbol text');
+        const r=range.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+        const target=document.elementFromPoint(x,y)||range.startContainer.parentElement;
+        target.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y,buttons:0}));
+        return {symbol:'add',x,y};
+        """#)
+        checks["hoverPointer"]=moved
+        var hoverVisualVerification=[String:Any]()
+        let allowOccludedHover=ProcessInfo.processInfo.arguments.contains("--smoke-allow-occluded")
+        try await smokeWait("LSP mouse hover renders rich documentation",timeout:12) {
+            let result=try await self.smokeDOM(#"""
+            const semantic=()=>{
+                const el=document.querySelector('.cm-tooltip-hover .woody-hover');
+                return !!el&&el.dataset.renderer==='markdown-dom'&&el.textContent.includes('add')&&el.textContent.includes('int')&&el.querySelectorAll('code').length>0&&!/###|```/.test(el.textContent);
+            };
+            if(!semantic())return {ready:false};
+            const state=()=>({documentVisibility:document.visibilityState,documentHasFocus:document.hasFocus(),allowOccludedFlag:allowOccluded});
+            if(allowOccluded&&document.visibilityState==='hidden')return {ready:true,measured:false,reason:'locked-or-occluded WKWebView; no rAF',...state()};
+            const visible=()=>{
+                const el=document.querySelector('.cm-tooltip-hover .woody-hover'),popup=el?.closest('.cm-tooltip-hover');
+                if(!el||!popup||el.dataset.renderer!=='markdown-dom'||!el.textContent.includes('add'))return false;
+                const r=el.getBoundingClientRect(),style=getComputedStyle(el),popupStyle=getComputedStyle(popup);
+                if(r.width<=0||r.height<=0||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight||style.visibility!=='visible'||popupStyle.visibility!=='visible'||Number(style.opacity)===0||Number(popupStyle.opacity)===0)return false;
+                return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.cm-tooltip-hover')===popup;
+            };
+            if(!visible())return {ready:false};
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            return {ready:semantic()&&visible(),measured:true,...state()};
+            """#,arguments:["allowOccluded":allowOccludedHover]) as? [String:Any] ?? [:]
+            guard result["ready"] as? Bool==true else {return false}
+            hoverVisualVerification=result;hoverVisualVerification.removeValue(forKey:"ready")
+            return true
+        }
+        let hover=try await smokeDOM(#"""
+        const el=document.querySelector('.cm-tooltip-hover .woody-hover'),r=el.getBoundingClientRect();
+        return {text:el.textContent,headings:el.querySelectorAll('h4,h5,h6').length,codeBlocks:el.querySelectorAll('pre code').length,inlineCode:el.querySelectorAll('code').length,rawMarkdown:/###|```/.test(el.textContent),left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,visibility:getComputedStyle(el).visibility,onTop:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.cm-tooltip-hover')===el.closest('.cm-tooltip-hover')};
+        """#) as? [String:Any] ?? [:]
+        guard hover["rawMarkdown"] as? Bool==false,(hover["inlineCode"] as? Int ?? 0)>0,(hover["text"] as? String ?? "").contains("int") else {throw smokeError("LSP hover still contains raw Markdown or lacks styled code: \(hover)")}
+        checks["lspMouseHoverDOM"]=hover
+        checks["hoverVisualVerification"]=hoverVisualVerification
+        if hoverVisualVerification["measured"] as? Bool==true {
+            let hoverImage=screenshots.appendingPathComponent("hover.png")
+            try await editor.saveSnapshot(to:hoverImage);checks["hoverSnapshot"]=hoverImage.path
+        }
+        _=try await smokeDOM("const content=document.querySelector('.cm-content');content.dispatchEvent(new MouseEvent('mouseleave',{bubbles:true,relatedTarget:document.body}));return true")
+        } catch {
+            if let diagnostic=try? await smokeDOM(#"""
+            const describe=el=>{
+                if(!el)return null;
+                const r=el.getBoundingClientRect(),s=getComputedStyle(el),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+                return {tag:el.tagName,id:el.id,className:el.className,rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},style:{display:s.display,visibility:s.visibility,position:s.position,zIndex:s.zIndex,overflow:s.overflow,overflowX:s.overflowX,overflowY:s.overflowY,transform:s.transform,contain:s.contain,opacity:s.opacity,maxWidth:s.maxWidth,maxHeight:s.maxHeight},elementFromPoint:hit?{tag:hit.tagName,id:hit.id,className:hit.className,outerHTML:hit.outerHTML.slice(0,2000)}:null,outerHTML:el.outerHTML.slice(0,6000)};
+            };
+            const tooltip=document.querySelector('.cm-tooltip-hover'),hover=document.querySelector('.woody-hover'),parents=[];
+            let parent=(tooltip||hover)?.parentElement;
+            for(let i=0;parent&&i<6;i++,parent=parent.parentElement)parents.push(describe(parent));
+            return {documentVisibility:document.visibilityState,documentHasFocus:document.hasFocus(),viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},tooltip:describe(tooltip),hover:describe(hover),parents,editor:describe(document.querySelector('.cm-editor')),scroller:describe(document.querySelector('.cm-scroller')),content:describe(document.querySelector('.cm-content'))};
+            """#) {checks["hoverFailureDOM"]=diagnostic}
+            let failedImage=screenshots.appendingPathComponent("hover-failed.png")
+            do {try await editor.saveSnapshot(to:failedImage);checks["hoverFailureSnapshot"]=failedImage.path}
+            catch {checks["hoverFailureSnapshotError"]=error.localizedDescription}
+            throw error
+        }
+
+        try await smokePanelClick("Terminal")
+        try await smokeWait("Interactive shell and xterm ready",timeout:15) {
+            let shell=try await self.smokeShellSnapshot()
+            return shell["state"] as? String=="running" && shell["mounted"] as? Bool==true && (shell["columns"] as? Int ?? 0)>0 && (shell["rows"] as? Int ?? 0)>0
+        }
+        _=try await editor.call("terminalInput",payload:["session":"shell","data":"printf '__WOODY_WEB_%s__\\n' 42\r"])
+        try await smokeWait("xterm input traverses Native PTY and returns printf output") {
+            (try await self.smokeShellSnapshot()["text"] as? String ?? "").contains("__WOODY_WEB_42__")
+        }
+        _=try await editor.call("terminalInput",payload:["session":"shell","data":"printf '__WOODY_WEB_%s__\\n' SLEEP_STARTED; sleep 30\r"])
+        try await smokeWait("Foreground sleep command starts") {
+            (try await self.smokeShellSnapshot()["text"] as? String ?? "").contains("__WOODY_WEB_SLEEP_STARTED__")
+        }
+        _=try await editor.call("terminalInput",payload:["session":"shell","data":"\u{3}"])
+        _=try await editor.call("terminalInput",payload:["session":"shell","data":"printf '__WOODY_WEB_%s__\\n' AFTER_CTRL_C\r"])
+        try await smokeWait("Ctrl-C interrupts the foreground process and shell accepts input") {
+            (try await self.smokeShellSnapshot()["text"] as? String ?? "").contains("__WOODY_WEB_AFTER_CTRL_C__")
+        }
+        checks["interactiveTerminalPTY"]=true;checks["terminalCtrlCRecovery"]=true
+        let token=UUID().uuidString
+        let build="__WOODY_BUILD_\(token)__",debug="__WOODY_DEBUG_\(token)__",serial="__WOODY_SERIAL_\(token)__"
+        appendOutput("Build",build+"\n");appendOutput("Debug Console",debug+"\n");appendOutput("Serial",serial+"\n")
+        for (tab,expected,excluded) in [("Build",build,debug),("Debug Console",debug,build)] {
+            try await smokePanelClick(tab)
+            try await smokeWait("Isolated \(tab) output channel") {
+                let text=try await self.smokeDOM("return document.querySelector('#wb-output-text').textContent") as? String ?? ""
+                return text.contains(expected) && !text.contains(excluded) && !text.contains(serial)
+            }
+        }
+        try await smokePanelClick("Terminal")
+        let shell=try await smokeShellSnapshot(),shellText=shell["text"] as? String ?? ""
+        guard !shellText.contains(build),!shellText.contains(debug),!shellText.contains(serial) else {throw smokeError("Output channels were merged into the shell terminal")}
+        let afterOutput=try await editor.call("workbenchStats") as? [String:Any] ?? [:]
+        guard !(afterOutput["visiblePanelTabs"] as? [String] ?? []).contains("Serial") else {throw smokeError("Writing Serial output exposed Serial in a normal workspace")}
+        checks["outputChannelIsolation"]=true;checks["normalWorkspaceHidesSerial"]=true;checks["terminalShell"]=shell
+        let terminalImage=screenshots.appendingPathComponent("terminal.png")
+        try await editor.saveSnapshot(to:terminalImage);checks["terminalSnapshot"]=terminalImage.path
+        try await smokePanelClick("Build")
+        _=try await editor.call("focus");try await editor.flush()
+        try await smokeWait("Editor focus restored after terminal and context menu") {self.editor.hasFocus}
+        guard doc.text==original,!doc.isDirty,(breakpoints[path] ?? []).isEmpty else {throw smokeError("Web workbench checks did not restore the source and breakpoints")}
+        checks["webWorkbenchCleanup"]=true
+    }
+    private func smokeNativeContextClipboard(_ doc:DocumentBuffer,original:String,checks:inout [String:Any]) async throws {
+        let board=NSPasteboard.general,initialCount=board.changeCount
+        var saved=[[(NSPasteboard.PasteboardType,Data)]]()
+        for item in board.pasteboardItems ?? [] {
+            var types=[(NSPasteboard.PasteboardType,Data)]()
+            for type in item.types {
+                guard let data=item.data(forType:type) else {throw smokeError("Could not preserve clipboard type \(type.rawValue) before the context-menu test")}
+                types.append((type,data))
+            }
+            saved.append(types)
+        }
+        guard board.changeCount==initialCount else {throw smokeError("Clipboard changed while its full contents were being saved")}
+        var ownedChangeCount:Int?
+        func restoreClipboard()->String {
+            guard let owned=ownedChangeCount else {return "unchanged"}
+            guard board.changeCount==owned else {ownedChangeCount=nil;return "preserved-new-owner"}
+            let items=saved.map {types -> NSPasteboardItem in
+                let item=NSPasteboardItem();for (type,data) in types {item.setData(data,forType:type)};return item
+            }
+            board.clearContents();ownedChangeCount=board.changeCount
+            guard items.isEmpty || board.writeObjects(items) else {return "restore-failed"}
+            ownedChangeCount=nil;return "restored-all-items-and-types"
+        }
+        defer {_=restoreClipboard()}
+        let token=UUID().uuidString,copy="// Woody context copy \(token) · 中文🙂\n",paste="// Woody context paste \(token) · 中文🙂\n"
+        _=try await editor.call("reveal",payload:["id":doc.id,"offset":0])
+        _=try await editor.call("command",payload:["id":"woody.editor.insert","args":["text":copy]]);try await editor.flush()
+        _=try await editor.call("open",payload:["id":doc.id,"selection":["anchor":0,"head":(copy as NSString).length]])
+        try await smokeEditorMenu("Copy")
+        try await smokeWait("Right-click Copy reaches Native NSPasteboard") {board.string(forType:.string)==copy}
+        ownedChangeCount=board.changeCount
+        let selection=try await editor.snapshotDocument(doc.id)?["selection"] as? [String:Any] ?? [:]
+        guard selection["anchor"] as? Int==0,selection["head"] as? Int==(copy as NSString).length else {throw smokeError("Right-click destroyed the original editor selection")}
+        guard board.changeCount==ownedChangeCount else {throw smokeError("Clipboard ownership changed before the paste test")}
+        board.clearContents();ownedChangeCount=board.changeCount
+        guard board.setString(paste,forType:.string) else {throw smokeError("Could not prepare the owned pasteboard item")}
+        ownedChangeCount=board.changeCount
+        try await smokeEditorMenu("Paste")
+        try await smokeWait("Right-click Paste reads the Native pasteboard") {doc.text==paste+original}
+        try await editor.flush()
+        _=try await editor.call("command",payload:["id":"woody.editor.undo"]);try await editor.flush()
+        guard doc.text==copy+original else {throw smokeError("Context-menu paste was not one undoable edit")}
+        _=try await editor.call("command",payload:["id":"woody.editor.undo"]);try await editor.flush()
+        guard doc.text==original,!doc.isDirty else {throw smokeError("Context-menu clipboard test did not undo to the saved source")}
+        let restored=restoreClipboard()
+        guard restored != "restore-failed" else {throw smokeError("Could not restore the saved clipboard items")}
+        checks["nativeContextClipboard"]=["copy":true,"paste":true,"preservedSelection":true,"pasteUndoSingleEdit":true,"savedItems":saved.count,"savedTypes":saved.reduce(0){$0+$1.count},"restoration":restored,"restorePolicy":"Only while NSPasteboard changeCount is still owned by this test"]
+    }
+    private func smokeWorkspaceTerminalReset(_ retiredTaskOutput:((String,String,Bool)->Void)?,reportPath:String,checks:inout [String:Any]) async throws {
+        guard let retiredTaskOutput else {throw smokeError("No previous task output callback to verify workspace isolation")}
+        let next=URL(fileURLWithPath:reportPath).deletingLastPathComponent().appendingPathComponent("switched-workspace-\(UUID().uuidString)",isDirectory:true)
+        try FileManager.default.createDirectory(at:next,withIntermediateDirectories:true)
+        let previousGeneration=workspaceGeneration
+        await openWorkspace(next)
+        guard workspaceGeneration != previousGeneration,root==next.resolvingSymlinksInPath(),documents.isEmpty else {throw smokeError("Smoke could not switch to its empty workspace")}
+        try await smokeWait("Workspace switch clears previous terminal sessions and shell history") {
+            let native=self.terminal.snapshot["sessions"] as? [[String:Any]] ?? []
+            let shell=try await self.smokeShellSnapshot()
+            let stats=try await self.editor.call("stats") as? [String:Any] ?? [:]
+            let web=(stats["terminal"] as? [String:Any])?["sessions"] as? [[String:Any]] ?? []
+            return native.count==1 && native.first?["id"] as? String=="shell" && native.first?["state"] as? String=="idle" && web.count==1 && shell["state"] as? String=="idle" && !(shell["text"] as? String ?? "").contains("__WOODY_WEB_42__")
+        }
+        let token=UUID().uuidString,stale="__WOODY_STALE_\(token)__",current="__WOODY_CURRENT_\(token)__"
+        retiredTaskOutput("smoke.retired.pty",stale+"\n",true)
+        taskService.onTaskOutput?("smoke.current.output",current+"\n",false)
+        try await smokeWait("Current workspace output callback completes after stale callback probe") {
+            (self.output.snapshots["Build"] ?? "").contains(current)
+        }
+        let native=terminal.snapshot["sessions"] as? [[String:Any]] ?? []
+        let shell=try await smokeShellSnapshot()
+        guard native.count==1,native.first?["id"] as? String=="shell",native.first?["state"] as? String=="idle",!(shell["text"] as? String ?? "").contains(stale),!output.snapshots.values.contains(where:{$0.contains(stale)}) else {throw smokeError("A retired task callback recreated a terminal session in the new workspace")}
+        setWorkbenchPanel("Build");scheduleWorkbenchUpdate()
+        try await smokeWait("New workspace panel is visible") {
+            let state=try await self.editor.call("workbenchStats") as? [String:Any] ?? [:]
+            return state["panelVisible"] as? Bool==true && state["panelTab"] as? String=="Build"
+        }
+        try await smokePanelClick("Terminal")
+        try await smokeWait("New shell starts in the new workspace",timeout:15) {
+            let native=self.terminal.snapshot["sessions"] as? [[String:Any]] ?? []
+            let shell=native.first(where:{$0["id"] as? String=="shell"})
+            return shell?["state"] as? String=="running" && shell?["cwd"] as? String==self.root.path
+        }
+        checks["workspaceTerminalReset"]=["staleCallbackRejected":true,"previousSessionsRemoved":true,"oldShellHistoryCleared":true,"shellDirectory":root.path]
     }
     private func smokeNativeInput(_ doc:DocumentBuffer,original:String) async throws -> [String:Any] {
         guard let window=editor.webView.window else {throw smokeError("No native editor window")}

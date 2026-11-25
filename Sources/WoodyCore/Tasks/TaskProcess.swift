@@ -7,6 +7,7 @@ public final class TaskProcess: @unchecked Sendable {
     public var onOutput: ((String) -> Void)?
     public var onStarted: ((Int32) -> Void)?
     private let lock = NSLock()
+    private let inputQueue = DispatchQueue(label: "woody.process.stdin", qos: .userInitiated)
     private var processID: Int32 = 0
     private var inputFD: Int32 = -1
     private var cancelled = false
@@ -27,6 +28,8 @@ public final class TaskProcess: @unchecked Sendable {
     private func runBlocking(_ spec: TaskProcessSpecification) throws -> (Int32, String) {
         lock.lock(); let wasCancelled = cancelled; lock.unlock()
         if wasCancelled { throw TaskServiceError.cancelled }
+        let executable = spec.usePTY ? try Self.ptyHostExecutable() : spec.executable
+        let arguments = spec.usePTY ? [spec.executable] + spec.arguments : spec.arguments
         var outputPipe: [Int32] = [-1, -1]
         var inputPipe: [Int32] = [-1, -1]
         var master: Int32 = -1, slave: Int32 = -1
@@ -44,25 +47,46 @@ public final class TaskProcess: @unchecked Sendable {
         var attributes: posix_spawnattr_t?
         posix_spawn_file_actions_init(&actions); posix_spawnattr_init(&attributes)
         defer { posix_spawn_file_actions_destroy(&actions); posix_spawnattr_destroy(&attributes) }
-        posix_spawn_file_actions_adddup2(&actions, childIn, STDIN_FILENO)
-        posix_spawn_file_actions_adddup2(&actions, childOut, STDOUT_FILENO)
-        posix_spawn_file_actions_adddup2(&actions, childOut, STDERR_FILENO)
+        var defaults = sigset_t(), mask = sigset_t()
+        sigemptyset(&defaults); sigemptyset(&mask)
+        for signal in [SIGINT, SIGQUIT, SIGHUP, SIGTERM, SIGPIPE, SIGTSTP, SIGTTIN, SIGTTOU, SIGCHLD, SIGWINCH] { sigaddset(&defaults, signal) }
+        posix_spawnattr_setsigdefault(&attributes, &defaults)
+        posix_spawnattr_setsigmask(&attributes, &mask)
+        let signalFlags = POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK
+        if spec.usePTY {
+            // A shell needs a new session and a controlling terminal, not just
+            // tty-shaped descriptors. Reopen the slave after SETSID in the
+            // child so job control and terminal-generated signals work.
+            var name = [CChar](repeating: 0, count: Int(PATH_MAX))
+            guard ttyname_r(slave, &name, name.count) == 0 else {
+                close(master); close(slave)
+                throw POSIXError(.init(rawValue: errno) ?? .EIO)
+            }
+            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, name, O_RDWR, 0)
+            posix_spawn_file_actions_adddup2(&actions, STDIN_FILENO, STDOUT_FILENO)
+            posix_spawn_file_actions_adddup2(&actions, STDIN_FILENO, STDERR_FILENO)
+            posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | signalFlags))
+        } else {
+            posix_spawn_file_actions_adddup2(&actions, childIn, STDIN_FILENO)
+            posix_spawn_file_actions_adddup2(&actions, childOut, STDOUT_FILENO)
+            posix_spawn_file_actions_adddup2(&actions, childOut, STDERR_FILENO)
+            posix_spawnattr_setpgroup(&attributes, 0)
+            posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | signalFlags))
+        }
         posix_spawn_file_actions_addclose(&actions, parentIn)
         if parentOut != parentIn { posix_spawn_file_actions_addclose(&actions, parentOut) }
         if childIn > STDERR_FILENO { posix_spawn_file_actions_addclose(&actions, childIn) }
         if childOut != childIn, childOut > STDERR_FILENO { posix_spawn_file_actions_addclose(&actions, childOut) }
         posix_spawn_file_actions_addchdir_np(&actions, spec.directory.path)
-        posix_spawnattr_setpgroup(&attributes, 0)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))
         var environment = spec.environment
         if spec.usePTY { environment["TERM"] = "xterm-256color"; environment["COLORTERM"] = "truecolor" }
-        let argv = ([spec.executable] + spec.arguments).map { strdup($0) } + [nil]
+        let argv = ([executable] + arguments).map { strdup($0) } + [nil]
         let envp = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { argv.forEach { free($0) }; envp.forEach { free($0) } }
         var child: pid_t = 0
         let result = argv.withUnsafeBufferPointer { argp in
             envp.withUnsafeBufferPointer { ep in
-                posix_spawn(&child, spec.executable, &actions, &attributes, UnsafeMutablePointer(mutating: argp.baseAddress!), UnsafeMutablePointer(mutating: ep.baseAddress!))
+                posix_spawn(&child, executable, &actions, &attributes, UnsafeMutablePointer(mutating: argp.baseAddress!), UnsafeMutablePointer(mutating: ep.baseAddress!))
             }
         }
         close(childIn); if childOut != childIn { close(childOut) }
@@ -113,9 +137,27 @@ public final class TaskProcess: @unchecked Sendable {
     }
 
     public func sendInput(_ text: String) {
-        lock.lock(); let fd = inputFD; lock.unlock()
-        guard fd >= 0, let data = text.data(using: .utf8) else { return }
-        data.withUnsafeBytes { bytes in _ = Darwin.write(fd, bytes.baseAddress!, bytes.count) }
+        sendInput(Data(text.utf8))
+    }
+    public func sendInput(_ data: Data) {
+        guard !data.isEmpty else { return }
+        // Keep writes ordered without blocking the main thread on a large paste.
+        // A duplicated descriptor also prevents a late write targeting a reused FD.
+        lock.lock(); let fd = inputFD >= 0 ? dup(inputFD) : -1; lock.unlock()
+        guard fd >= 0 else { return }
+        _ = fcntl(fd, F_SETNOSIGPIPE, 1)
+        inputQueue.async {
+            defer { close(fd) }
+            data.withUnsafeBytes { buffer in
+                var written = 0
+                while written < buffer.count {
+                    let count = Darwin.write(fd, buffer.baseAddress!.advanced(by: written), buffer.count - written)
+                    if count > 0 { written += count }
+                    else if count < 0 && errno == EINTR { continue }
+                    else { break }
+                }
+            }
+        }
     }
     public func resize(rows: UInt16, columns: UInt16) {
         lock.lock(); let fd = inputFD; let child = processID; lock.unlock()
@@ -125,13 +167,22 @@ public final class TaskProcess: @unchecked Sendable {
         if child > 0 { kill(-child, SIGWINCH) }
     }
     public func cancel() {
-        lock.lock(); cancelled = true; let child = processID; lock.unlock()
+        lock.lock(); cancelled = true; let child = processID; let fd = inputFD; lock.unlock()
         guard child > 0 else { return }
+        let foreground = fd >= 0 && isatty(fd) == 1 ? tcgetpgrp(fd) : -1
+        if foreground > 0, foreground != child { kill(-foreground, SIGINT) }
         kill(-child, SIGINT)
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard self?.pid == child else { return }; kill(-child, SIGTERM)
+            guard self?.pid == child else { return }
+            if foreground > 0, foreground != child { kill(-foreground, SIGTERM) }
+            // Interactive shells ignore SIGTERM, but handle HUP by stopping jobs.
+            if foreground > 0 { kill(-child, SIGHUP) }
+            kill(-child, SIGTERM)
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [weak self] in
-                if self?.pid == child { kill(-child, SIGKILL) }
+                if self?.pid == child {
+                    if foreground > 0, foreground != child { kill(-foreground, SIGKILL) }
+                    kill(-child, SIGKILL)
+                }
             }
         }
     }
@@ -144,6 +195,22 @@ public final class TaskProcess: @unchecked Sendable {
             let finalDeadline = Date().addingTimeInterval(1)
             while pid != nil && Date() < finalDeadline { try? await Task.sleep(nanoseconds: 25_000_000) }
         }
+    }
+    private static func ptyHostExecutable() throws -> String {
+        let manager = FileManager.default
+        if let override = ProcessInfo.processInfo.environment["WOODY_PTY_HOST"], !override.isEmpty {
+            guard manager.isExecutableFile(atPath: override) else { throw TaskServiceError.missingTool("PTY host at \(override)") }
+            return override
+        }
+        if let path = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("woody-pty-host").path,
+           manager.isExecutableFile(atPath: path) { return path }
+        if Bundle.main.bundleURL.pathExtension != "app" {
+            var root = URL(fileURLWithPath: #filePath)
+            for _ in 0..<4 { root.deleteLastPathComponent() }
+            let path = root.appendingPathComponent(".build/tools/woody-pty-host").path
+            if manager.isExecutableFile(atPath: path) { return path }
+        }
+        throw TaskServiceError.missingTool("woody-pty-host (rebuild Woody.app)")
     }
 }
 

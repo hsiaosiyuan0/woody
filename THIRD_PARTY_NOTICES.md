@@ -6,7 +6,7 @@ Woody includes the following third-party components. Their notices are copied to
 | Component | Version | License / upstream |
 |---|---|---|
 | CodeMirror 6, Lezer and browser support modules | Pinned in `Editor/bun.lock` | MIT; https://codemirror.net/ |
-| SwiftTerm | 1.20.0 | MIT; https://github.com/migueldeicaza/SwiftTerm |
+| xterm.js and Fit addon | Pinned in `Editor/bun.lock` | MIT; https://github.com/xtermjs/xterm.js |
 | QuickJS | 2026-06-04 | MIT; https://bellard.org/quickjs/ |
 | One Dark Pro theme | Tokens and source attribution in `Extensions/woody.theme` | MIT; https://github.com/Binaryify/OneDark-Pro |
 | Native TypeScript | 7.0.2 | Apache-2.0; https://github.com/microsoft/typescript-go |

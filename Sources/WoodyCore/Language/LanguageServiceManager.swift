@@ -208,7 +208,11 @@ public actor LanguageServiceManager {
     public func refreshBuildConfiguration(workspaceRoot: URL) async {
         guard let descriptor=locator.locate(.clangd,workspaceRoot:workspaceRoot) else{return}
         let prefix=workspaceRoot.standardizedFileURL.path+"|"
-        let keys=sessions.filter{$0.key.hasPrefix(prefix) && $0.value.kind == .clangd && $0.value.client.descriptor.arguments != descriptor.arguments}.map(\.key)
+        var keys=[String]()
+        for (key,session) in sessions where key.hasPrefix(prefix) && session.kind == .clangd {
+            let current=await session.client.descriptor
+            if current.arguments != descriptor.arguments {keys.append(key)}
+        }
         for key in keys {
             let uris=documents.filter{$0.value.sessionKey==key}.map(\.key)
             for raw in uris {

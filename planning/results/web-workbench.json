@@ -1,0 +1,145 @@
+{
+  "date": "2026-11-25",
+  "configuration": "Release",
+  "scope": "Single WK Web workbench, editor interactions, native clipboard, live PTY and real LLDB UI integration",
+  "sourceReport": "/tmp/woody-app-smoke.HJktlF/report.json",
+  "appBinarySHA256": "4a152be82e9e8275240508908c6860ff2209481f6157d099567ad9686f129847",
+  "editorJavaScriptSHA256": "4ca5391c7335fe07cd70bc681a6d29e6fec4b70483209730747976a67cd70165",
+  "editorCSSSHA256": "71f3a37d61ebc3a8102c8335d770f4059e28744c038c746a7256f0e6f2bc2c63",
+  "functionalChecksPassed": true,
+  "checks": {
+    "utf16IncrementalEdit": true,
+    "nativeUnicodeInput": true,
+    "undo": true,
+    "splitSharedHistory": true,
+    "quickJSPlugin": true,
+    "goPlugin": true,
+    "save": true,
+    "themeImportAndHotReload": true,
+    "customKeybindingLocalEvent": true,
+    "disabledKeybindingConsumed": true,
+    "extensionProcessAPI": true,
+    "appLSPCompletionCount": 100,
+    "gutterAndLineNumberNativeBreakpoints": true,
+    "breakpointInsertUndoMapping": true,
+    "interactiveTerminalPTY": true,
+    "terminalCtrlCRecovery": true,
+    "outputChannelIsolation": true,
+    "normalWorkspaceHidesSerial": true,
+    "webWorkbenchCleanup": true,
+    "appBuildAction": true,
+    "nativeF5AndDOMBreakpoint": true,
+    "appDebugAction": true,
+    "appDebugEvaluation": "42",
+    "appDebugStepLine": 5,
+    "actualBuildDebugShellIsolation": true,
+    "rapidUndoDiagnosticsCleared": true,
+    "finalProblems": [],
+    "layout": {
+      "toolbarHeight": 36,
+      "sidebarWidth": 208,
+      "tabsHeight": 30,
+      "breadcrumbHeight": 22,
+      "statusHeight": 22,
+      "nativeSelectCount": 0,
+      "serialVisible": false,
+      "visiblePanelTabs": [
+        "Problems",
+        "Build",
+        "Debug Console",
+        "Terminal",
+        "Output"
+      ]
+    },
+    "nativeContextClipboard": {
+      "copy": true,
+      "paste": true,
+      "preservedSelection": true,
+      "pasteUndoSingleEdit": true,
+      "restoration": "restored-all-items-and-types"
+    },
+    "lspHoverDOM": {
+      "headings": 1,
+      "codeBlocks": 1,
+      "inlineCode": 5,
+      "rawMarkdown": false
+    },
+    "debugWorkbenchDOM": {
+      "state": "Paused",
+      "correctExecution": true,
+      "verifiedLine4": true,
+      "markers": [
+        {
+          "line": 4,
+          "state": "verified",
+          "title": "Remove breakpoint at line 4"
+        }
+      ],
+      "variables": [
+        {
+          "name": "a",
+          "value": "19"
+        },
+        {
+          "name": "b",
+          "value": "23"
+        }
+      ]
+    },
+    "workspaceTerminalReset": {
+      "oldShellHistoryCleared": true,
+      "previousSessionsRemoved": true,
+      "staleCallbackRejected": true
+    },
+    "shell": {
+      "mounted": true,
+      "state": "running",
+      "columns": 150,
+      "rows": 7,
+      "focused": true
+    },
+    "extensionBuildDebugProviders": {
+      "evaluation": "42",
+      "stepLine": 5
+    }
+  },
+  "hoverVisualVerification": {
+    "allowOccludedFlag": true,
+    "documentHasFocus": false,
+    "documentVisibility": "hidden",
+    "measured": false,
+    "reason": "locked-or-occluded WKWebView; no rAF"
+  },
+  "standaloneChecks": {
+    "C/C++/SwiftBuildDebugMatrix": {
+      "passed": true,
+      "sourceLog": "/tmp/woody-web-build-debug-matrix.log"
+    },
+    "interactiveZshPTY": {
+      "passed": true,
+      "sourceLog": "/tmp/woody-interactive-terminal-smoke.log",
+      "coverage": [
+        "UTF-8 input/output",
+        "41x117 resize",
+        "foreground Ctrl-C then next command",
+        "clean exit",
+        "owned background-job cancellation"
+      ]
+    },
+    "editorInteractionWK": {
+      "passed": true,
+      "sourceReport": "/tmp/woody-editor-interaction-qa/result.json"
+    }
+  },
+  "screenshots": {
+    "debugger": "docs/screenshots/woody-debug.png",
+    "workbenchSource": "/tmp/woody-app-smoke.HJktlF/workbench.png",
+    "terminalSource": "/tmp/woody-app-smoke.HJktlF/terminal.png",
+    "method": "WKWebView.takeSnapshot after real DOM state checks; not a physical display latency measurement"
+  },
+  "limitations": [
+    "Mac screen was locked; document.visibilityState was hidden. Hover Markdown DOM was checked, visible hover positioning/paint was not measured.",
+    "No new frame-timing baseline was collected for this revision; previous release-baseline.json is bound to its earlier binary.",
+    "Previous delivery Rime manual acceptance remains in app-integration.json; current binary separately passes native Unicode input and undo."
+  ]
+}
