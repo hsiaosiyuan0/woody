@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../plugin-manifest.schema.json",
+  "id": "acme.productivity",
+  "name": "Productivity (design example)",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {
+    "woody": "^0.1.0"
+  },
+  "runtime": {
+    "kind": "quickjs",
+    "entry": "main.mjs"
+  },
+  "activationEvents": [
+    {
+      "on": "command",
+      "command": "acme.productivity.insertHeader"
+    },
+    {
+      "on": "view",
+      "viewId": "acme.productivity.notes"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "acme.productivity.insertHeader",
+        "title": "Insert File Header",
+        "category": "Productivity"
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "cmd+alt+h",
+        "command": "acme.productivity.insertHeader",
+        "when": "editorFocus && !inputFocus"
+      }
+    ],
+    "views": [
+      {
+        "id": "acme.productivity.notes",
+        "name": "Workspace Notes",
+        "kind": "tree",
+        "location": "sidebar"
+      }
+    ],
+    "configuration": {
+      "title": "Productivity",
+      "properties": {
+        "acme.productivity.header": {
+          "type": "string",
+          "default": "Created with Woody",
+          "description": "Inserted header text",
+          "scope": "workspace"
+        }
+      }
+    }
+  }
+}

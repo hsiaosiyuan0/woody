@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../plugin-manifest.schema.json",
+  "id": "acme.ninja",
+  "name": "Ninja Build (design example)",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {
+    "woody": "^0.1.0"
+  },
+  "runtime": {
+    "kind": "go",
+    "entrypoints": {
+      "darwin-arm64": "bin/darwin-arm64/plugin",
+      "darwin-x86_64": "bin/darwin-x86_64/plugin"
+    }
+  },
+  "activationEvents": [
+    {
+      "on": "workspaceContains",
+      "patterns": [
+        "build.ninja"
+      ]
+    },
+    {
+      "on": "provider",
+      "providerId": "acme.ninja"
+    }
+  ],
+  "contributes": {
+    "taskProviders": [
+      {
+        "id": "acme.ninja",
+        "label": "Ninja"
+      }
+    ],
+    "buildProviders": [
+      {
+        "id": "acme.ninja",
+        "label": "Ninja",
+        "actions": [
+          "build",
+          "clean"
+        ],
+        "toolchainId": "acme.ninja.toolchain"
+      }
+    ],
+    "toolchains": [
+      {
+        "id": "acme.ninja.toolchain",
+        "label": "Ninja Toolchain",
+        "toolNames": [
+          "ninja"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Ninja",
+      "properties": {
+        "acme.ninja.jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4,
+          "description": "Maximum parallel build jobs",
+          "scope": "workspace"
+        }
+      }
+    }
+  }
+}

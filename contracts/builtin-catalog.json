@@ -1,0 +1,11 @@
+{
+  "status": "design-only",
+  "note": "Registry names for reviewing contracts; no handlers, binaries or installed plugins are provided by this catalog.",
+  "commands": ["woody.commands.showPalette", "woody.build", "woody.debug.start", "woody.debug.continue", "woody.editor.comment", "woody.editor.complete"],
+  "languageProviders": ["woody.clangd", "woody.sourcekit", "woody.pylsp", "woody.gopls", "woody.typescript-native"],
+  "buildProviders": ["woody.cmake", "woody.swiftpm", "woody.go", "woody.python", "woody.typescript", "woody.esp-idf"],
+  "debugAdapters": ["woody.lldb", "woody.debugpy", "woody.delve", "woody.esp-gdb"],
+  "problemMatchers": ["woody.clang", "woody.swift", "woody.go", "woody.typescript", "woody.gcc"],
+  "themes": ["woody.theme.one-dark-pro"],
+  "toolchainSelections": ["apple-selected", "swift-selected", "python-selected", "go-selected", "typescript-native-selected", "esp-idf-selected"]
+}

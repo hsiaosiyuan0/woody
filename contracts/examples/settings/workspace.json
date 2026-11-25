@@ -1,0 +1,28 @@
+{
+  "$schema": "../../workspace.schema.json",
+  "version": "1",
+  "folders": [{"id": "root", "name": "My Project", "path": "."}],
+  "settings": {
+    "appearance.theme": "woody.theme.one-dark-pro",
+    "appearance.enhancedContrast": false,
+    "editor.fontFamily": "SFMono-Regular, Menlo, monospace",
+    "editor.fontSize": 14,
+    "editor.lineHeight": 22,
+    "editor.tabSize": 4,
+    "editor.indentWithTabs": false,
+    "editor.lineWrapping": false,
+    "editor.largeFileMode": "auto",
+    "files.autoSave": "off",
+    "build.saveBeforeRun": "all",
+    "languages.idleShutdownSeconds": 120,
+    "search.exclude": [".git/**", ".build/**", "build/**", "node_modules/**"]
+  },
+  "languageOverrides": {"go": {"editor.indentWithTabs": true}, "python": {"editor.tabSize": 4}},
+  "languageServices": [
+    {"languageIds": ["c", "cpp"], "providerId": "woody.clangd", "toolchainId": "apple-selected"},
+    {"languageIds": ["swift"], "providerId": "woody.sourcekit", "toolchainId": "swift-selected"},
+    {"languageIds": ["python"], "providerId": "woody.pylsp", "toolchainId": "python-selected"},
+    {"languageIds": ["go"], "providerId": "woody.gopls", "toolchainId": "go-selected"},
+    {"languageIds": ["typescript", "typescriptreact", "javascript", "javascriptreact"], "providerId": "woody.typescript-native", "toolchainId": "typescript-native-selected"}
+  ]
+}

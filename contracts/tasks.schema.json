@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://woody.invalid/contracts/tasks.schema.json",
+  "title": "Woody workspace task configuration (design contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tasks"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": "1" },
+    "tasks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/task" }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$" },
+    "environment": { "type": "object", "additionalProperties": { "type": ["string", "null"] } },
+    "providerTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providerId", "action"],
+      "properties": {
+        "providerId": { "$ref": "#/$defs/identifier" },
+        "action": { "$ref": "#/$defs/identifier" },
+        "target": { "type": "string", "minLength": 1 },
+        "buildConfiguration": { "type": "string", "minLength": 1 },
+        "options": { "type": "object" }
+      }
+    },
+    "resourceLock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "mode"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "mode": { "enum": ["shared", "exclusive"] }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "label": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["process", "provider"] },
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "providerTask": { "$ref": "#/$defs/providerTask" },
+        "cwd": { "type": "string", "minLength": 1 },
+        "env": { "$ref": "#/$defs/environment" },
+        "toolchainId": { "$ref": "#/$defs/identifier" },
+        "dependsOn": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "lifetime": { "enum": ["finite", "service"], "default": "finite" },
+        "readiness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pattern", "timeoutMs"],
+          "properties": {
+            "pattern": { "type": "string", "minLength": 1 },
+            "timeoutMs": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "output": { "enum": ["pipe", "pty"], "default": "pipe" },
+        "problemMatchers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "resourceLocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/resourceLock" }
+        },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reveal": { "enum": ["always", "onError", "never"], "default": "onError" },
+            "focus": { "type": "boolean", "default": false }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "process" } }, "required": ["kind"] },
+          "then": { "required": ["command"], "not": { "required": ["providerTask"] } },
+          "else": {
+            "required": ["providerTask"],
+            "not": { "anyOf": [{ "required": ["command"] }, { "required": ["args"] }] }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "process" }, "lifetime": { "const": "service" } },
+            "required": ["kind", "lifetime"]
+          },
+          "then": { "required": ["readiness"] }
+        },
+        {
+          "if": { "required": ["readiness"] },
+          "then": { "properties": { "lifetime": { "const": "service" } }, "required": ["lifetime"] }
+        }
+      ]
+    }
+  }
+}

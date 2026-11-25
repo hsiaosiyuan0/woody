@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://woody.invalid/contracts/launch.schema.json",
+  "title": "Woody debug launch configuration (design contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "configurations"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": "1" },
+    "configurations": { "type": "array", "items": { "$ref": "#/$defs/configuration" } }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$" },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "request"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "name": { "type": "string", "minLength": 1 },
+        "type": {
+          "$ref": "#/$defs/identifier",
+          "description": "Registered DebugAdapterFactory id; intentionally not an enum so plugins can add adapters."
+        },
+        "request": { "enum": ["launch", "attach"] },
+        "preLaunchTask": { "$ref": "#/$defs/identifier" },
+        "program": { "type": "string", "minLength": 1 },
+        "cwd": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": ["string", "null"] } },
+        "toolchainId": { "$ref": "#/$defs/identifier" },
+        "deviceId": { "type": "string", "minLength": 1 },
+        "stopOnEntry": { "type": "boolean", "default": false },
+        "console": { "enum": ["internalConsole", "integratedTerminal", "externalTerminal"] },
+        "adapterConfig": {
+          "type": "object",
+          "description": "Provider-specific values validated by that adapter's contributed schema."
+        }
+      }
+    }
+  }
+}

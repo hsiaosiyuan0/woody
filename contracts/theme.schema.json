@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://woody.invalid/contracts/theme.schema.json",
+  "title": "Woody theme v1 (design contract)",
+  "type": "object", "additionalProperties": false,
+  "required": ["version", "id", "name", "appearance", "ui", "editor", "syntax"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"const": "1"},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"},
+    "name": {"type": "string", "minLength": 1},
+    "appearance": {"enum": ["dark", "light"]},
+    "source": {"type": "string", "format": "uri"},
+    "ui": {"$ref": "#/$defs/colorMap"},
+    "editor": {"allOf": [{"$ref": "#/$defs/colorMap"}, {"required": ["background", "foreground", "caret"]}]},
+    "syntax": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {
+        "^(?!.*\\.fontStyle$)[a-zA-Z][A-Za-z0-9.-]*$": {"$ref": "#/$defs/color"},
+        "^[a-zA-Z][A-Za-z0-9.-]*\\.fontStyle$": {"enum": ["normal", "italic", "bold", "bold italic"]}
+      }
+    },
+    "semantic": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^syntax\\.[A-Za-z][A-Za-z0-9.-]*$"}},
+    "overrides": {"type": "object", "additionalProperties": {"$ref": "#/$defs/color"}}
+  },
+  "$defs": {
+    "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+    "colorMap": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/color"}}
+  }
+}

@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+build/
+dist/
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.woody/state/
+planning/results/local/
+*.trace
+*.tracev3
+*.heapsnapshot

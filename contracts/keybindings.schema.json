@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://woody.invalid/contracts/keybindings.schema.json",
+  "title": "Woody keybindings v1 (design contract)",
+  "type": "object", "additionalProperties": false,
+  "required": ["version", "bindings"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"const": "1"},
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["key", "command"],
+        "properties": {
+          "key": {"type": "string", "minLength": 1, "description": "Normalized chord e.g. cmd+k cmd+c; parsed semantically by host."},
+          "command": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[A-Za-z][A-Za-z0-9_-]*)+$"},
+          "when": {"type": "string", "minLength": 1},
+          "args": {},
+          "disabled": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "../../launch.schema.json",
+  "version": "1",
+  "configurations": [
+    {
+      "id": "debug.native",
+      "name": "C/C++: app via LLDB",
+      "type": "woody.lldb",
+      "request": "launch",
+      "preLaunchTask": "build.native",
+      "program": "${artifact:build.native:executable}",
+      "toolchainId": "apple-selected",
+      "cwd": "${workspaceFolder}",
+      "args": [],
+      "console": "integratedTerminal",
+      "stopOnEntry": false
+    },
+    {
+      "id": "debug.swift",
+      "name": "Swift: app via matching LLDB",
+      "type": "woody.lldb",
+      "request": "launch",
+      "preLaunchTask": "build.swift",
+      "program": "${artifact:build.swift:executable}",
+      "toolchainId": "swift-selected",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "id": "debug.python",
+      "name": "Python: current file",
+      "type": "woody.debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "toolchainId": "python-selected",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "adapterConfig": { "justMyCode": true }
+    },
+    {
+      "id": "debug.go",
+      "name": "Go: app via Delve",
+      "type": "woody.delve",
+      "request": "launch",
+      "preLaunchTask": "build.go",
+      "program": "${artifact:build.go:executable}",
+      "toolchainId": "go-selected",
+      "cwd": "${workspaceFolder}",
+      "adapterConfig": { "mode": "exec" }
+    },
+    {
+      "id": "debug.esp32",
+      "name": "ESP-IDF: JTAG debug selected device",
+      "type": "woody.esp-gdb",
+      "request": "attach",
+      "preLaunchTask": "esp.flash",
+      "program": "${artifact:esp.build:symbols}",
+      "toolchainId": "esp-idf-selected",
+      "deviceId": "${selectedDevice}",
+      "cwd": "${workspaceFolder}",
+      "adapterConfig": {
+        "openOcdConfig": "board/esp32-wrover-kit-3.3v.cfg",
+        "resetOnConnect": true,
+        "continueOnAttach": false
+      }
+    }
+  ]
+}

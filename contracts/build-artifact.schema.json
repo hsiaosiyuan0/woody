@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://woody.invalid/contracts/build-artifact.schema.json",
+  "title": "Woody build artifact (design contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["artifactId", "buildRunId", "taskId", "role", "kind", "uri", "toolchainId", "buildConfiguration", "debuggable"],
+  "properties": {
+    "artifactId": { "type": "string", "minLength": 1 },
+    "buildRunId": { "type": "string", "minLength": 1 },
+    "taskId": { "type": "string", "minLength": 1 },
+    "role": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["executable", "firmware", "symbols", "compileCommands", "library", "map", "other"] },
+    "uri": { "type": "string", "format": "uri" },
+    "targetTriple": { "type": "string", "minLength": 1 },
+    "toolchainId": { "type": "string", "minLength": 1 },
+    "buildConfiguration": { "type": "string", "minLength": 1 },
+    "debuggable": { "type": "boolean" },
+    "metadata": { "type": "object" }
+  }
+}

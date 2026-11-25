@@ -1,0 +1,19 @@
+{
+  "status": "not-run",
+  "note": "Design-stage template. No app benchmark has been executed.",
+  "commit": null,
+  "machine": {"model": null, "ramGiB": null, "osBuild": null, "refreshHz": null, "scale": null},
+  "build": {"configuration": "Release", "swift": null, "codemirror": null, "quickjs": null},
+  "scenarioId": null,
+  "fixture": null,
+  "sampleCount": null,
+  "processes": [],
+  "coreFootprintPeakMiB": null,
+  "inclusiveFootprintPeakMiB": null,
+  "inputToRafProxyP95Ms": null,
+  "actualInputToDisplayP95Ms": null,
+  "mainThreadMaxBlockingMs": null,
+  "tracePaths": [],
+  "failures": [],
+  "passed": null
+}

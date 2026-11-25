@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../plugin-manifest.schema.json",
+  "id": "acme.theme",
+  "name": "My Theme (design example)",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {
+    "woody": "^0.1.0"
+  },
+  "runtime": {
+    "kind": "declarative"
+  },
+  "activationEvents": [],
+  "contributes": {
+    "themes": [
+      {
+        "id": "acme.theme.midnight",
+        "label": "Midnight",
+        "appearance": "dark",
+        "path": "themes/midnight.json"
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "cmd+alt+p",
+        "command": "woody.commands.showPalette",
+        "when": "workspaceOpen"
+      }
+    ]
+  }
+}

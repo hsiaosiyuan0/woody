@@ -1,0 +1,12 @@
+{
+  "$schema": "../../keybindings.schema.json",
+  "version": "1",
+  "bindings": [
+    {"key": "cmd+b", "command": "woody.build", "when": "workspaceOpen && !inputFocus"},
+    {"key": "f5", "command": "woody.debug.start", "when": "workspaceOpen && debugState == 'inactive'"},
+    {"key": "f5", "command": "woody.debug.continue", "when": "debugState == 'stopped'"},
+    {"key": "cmd+k cmd+c", "command": "woody.editor.comment", "when": "editorFocus && !inputFocus"},
+    {"key": "ctrl+space", "command": "woody.editor.complete", "disabled": true},
+    {"key": "cmd+alt+space", "command": "woody.editor.complete", "when": "editorFocus && !inputFocus"}
+  ]
+}

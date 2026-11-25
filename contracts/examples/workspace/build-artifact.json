@@ -1,0 +1,13 @@
+{
+  "artifactId": "run-42:app:executable",
+  "buildRunId": "run-42",
+  "taskId": "build.native",
+  "role": "executable",
+  "kind": "executable",
+  "uri": "file:///workspace/build/debug/app",
+  "targetTriple": "arm64-apple-macosx",
+  "toolchainId": "apple-selected",
+  "buildConfiguration": "debug",
+  "debuggable": true,
+  "metadata": {"product": "app", "note": "Design example; this binary does not exist in this repository."}
+}

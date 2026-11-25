@@ -1,0 +1,107 @@
+{
+  "$schema": "../../tasks.schema.json",
+  "version": "1",
+  "tasks": [
+    {
+      "id": "build.native",
+      "label": "CMake: Build app (Debug)",
+      "kind": "provider",
+      "providerTask": {
+        "providerId": "woody.cmake",
+        "action": "build",
+        "target": "app",
+        "buildConfiguration": "debug",
+        "options": { "preset": "debug" }
+      },
+      "toolchainId": "apple-selected",
+      "cwd": "${workspaceFolder}",
+      "output": "pipe",
+      "problemMatchers": ["woody.clang"],
+      "resourceLocks": [{ "key": "buildDir:${workspaceFolder}/build/debug", "mode": "exclusive" }]
+    },
+    {
+      "id": "build.swift",
+      "label": "SwiftPM: Build executable (Debug)",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.swiftpm", "action": "build", "target": "app", "buildConfiguration": "debug" },
+      "toolchainId": "swift-selected",
+      "cwd": "${workspaceFolder}",
+      "problemMatchers": ["woody.swift"]
+    },
+    {
+      "id": "build.go",
+      "label": "Go: Build app for debugging",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.go", "action": "build", "target": "./cmd/app", "buildConfiguration": "debug" },
+      "toolchainId": "go-selected",
+      "cwd": "${workspaceFolder}",
+      "problemMatchers": ["woody.go"]
+    },
+    {
+      "id": "build.typescript",
+      "label": "TypeScript: Native compiler build",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.typescript", "action": "build", "options": { "project": "tsconfig.json" } },
+      "toolchainId": "typescript-native-selected",
+      "cwd": "${workspaceFolder}",
+      "problemMatchers": ["woody.typescript"]
+    },
+    {
+      "id": "esp.build",
+      "label": "ESP-IDF: Build firmware",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.esp-idf", "action": "build", "buildConfiguration": "debug", "options": { "buildDirectory": "build" } },
+      "toolchainId": "esp-idf-selected",
+      "cwd": "${workspaceFolder}",
+      "problemMatchers": ["woody.gcc"],
+      "resourceLocks": [{ "key": "buildDir:${workspaceFolder}/build", "mode": "exclusive" }]
+    },
+    {
+      "id": "esp.flash",
+      "label": "ESP-IDF: Flash selected device",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.esp-idf", "action": "flash", "options": { "deviceId": "${selectedDevice}", "buildDirectory": "build" } },
+      "dependsOn": ["esp.build"],
+      "toolchainId": "esp-idf-selected",
+      "cwd": "${workspaceFolder}",
+      "resourceLocks": [
+        { "key": "buildDir:${workspaceFolder}/build", "mode": "exclusive" },
+        { "key": "target-write:${selectedDevice}", "mode": "exclusive" },
+        { "key": "serial:${selectedDevice}", "mode": "exclusive" }
+      ],
+      "presentation": { "reveal": "always", "focus": false }
+    },
+    {
+      "id": "esp.monitor",
+      "label": "ESP-IDF: Monitor selected device",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.esp-idf", "action": "monitor", "options": { "deviceId": "${selectedDevice}" } },
+      "toolchainId": "esp-idf-selected",
+      "cwd": "${workspaceFolder}",
+      "lifetime": "service",
+      "output": "pty",
+      "resourceLocks": [{ "key": "serial:${selectedDevice}", "mode": "exclusive" }],
+      "presentation": { "reveal": "always", "focus": true }
+    },
+    {
+      "id": "esp.menuconfig",
+      "label": "ESP-IDF: Configure project",
+      "kind": "provider",
+      "providerTask": { "providerId": "woody.esp-idf", "action": "menuconfig" },
+      "toolchainId": "esp-idf-selected",
+      "cwd": "${workspaceFolder}",
+      "output": "pty",
+      "resourceLocks": [{ "key": "buildDir:${workspaceFolder}/build", "mode": "exclusive" }],
+      "presentation": { "reveal": "always", "focus": true }
+    },
+    {
+      "id": "custom.command",
+      "label": "Example: explicit process task",
+      "kind": "process",
+      "command": "/usr/bin/xcrun",
+      "args": ["--find", "clang"],
+      "cwd": "${workspaceFolder}",
+      "output": "pipe"
+    }
+  ]
+}
