@@ -1,0 +1,21 @@
+{
+  "id": "woody.quickjs-tools",
+  "name": "QuickJS Editing Tools",
+  "description": "Native QuickJS example: insert a header or transform a selection using versioned document edits.",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {"woody": "^0.1.0"},
+  "runtime": {"kind": "quickjs", "entry": "main.mjs"},
+  "activationEvents": [
+    {"on": "command", "command": "woody.quickjs-tools.insertHeader"},
+    {"on": "command", "command": "woody.quickjs-tools.uppercase"}
+  ],
+  "contributes": {
+    "commands": [
+      {"id": "woody.quickjs-tools.insertHeader", "title": "Insert File Header (QuickJS)", "category": "Editing"},
+      {"id": "woody.quickjs-tools.uppercase", "title": "Uppercase Selection (QuickJS)", "category": "Editing"}
+    ],
+    "keybindings": [{"key": "cmd+alt+h", "command": "woody.quickjs-tools.insertHeader", "when": "editorFocus && !inputFocus"}],
+    "configuration": {"title": "QuickJS Editing Tools", "properties": {"woody.quickjs-tools.header": {"type": "string", "default": "Created with Woody", "scope": "workspace"}}}
+  }
+}

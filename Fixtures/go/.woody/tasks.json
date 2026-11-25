@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "tasks": [
+    {"id": "build.go", "label": "Go: Build real debugger fixture", "kind": "provider", "providerTask": {"providerId": "woody.go", "action": "build", "buildConfiguration": "debug", "target": "."}}
+  ]
+}

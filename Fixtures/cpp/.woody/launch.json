@@ -1,0 +1,1 @@
+{"version":"1","configurations":[{"id":"debug.cpp","name":"C++ LLDB","type":"woody.lldb","request":"launch","preLaunchTask":"build.native","program":"${artifact:build.native:executable}"}]}

@@ -1,0 +1,14 @@
+{
+  "id": "woody.go-tools",
+  "name": "Go Editing Tools",
+  "description": "A standalone Go extension using Woody's stdio SDK.",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {"woody": "^0.1.0"},
+  "runtime": {"kind": "go", "entrypoints": {"darwin-arm64": "bin/darwin-arm64/plugin", "darwin-x86_64": "bin/darwin-x86_64/plugin"}},
+  "activationEvents": [{"on": "command", "command": "woody.go-tools.insertTimestamp"}, {"on": "command", "command": "woody.go-tools.documentStats"}],
+  "contributes": {"commands": [
+    {"id": "woody.go-tools.insertTimestamp", "title": "Insert Timestamp (Go)", "category": "Editing"},
+    {"id": "woody.go-tools.documentStats", "title": "Document Statistics (Go)", "category": "Editing"}
+  ]}
+}

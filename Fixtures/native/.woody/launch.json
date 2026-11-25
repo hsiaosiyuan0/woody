@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "configurations": [
+    {"id": "debug.native", "name": "Debug native fixture (LLDB)", "type": "woody.lldb", "request": "launch", "preLaunchTask": "build.native", "program": "${artifact:build.native:executable}", "cwd": "${workspaceFolder}", "stopOnEntry": false, "console": "internalConsole"}
+  ]
+}

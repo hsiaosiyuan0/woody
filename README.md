@@ -1,45 +1,62 @@
 # Woody
 
-面向 macOS 的代码编辑器：SwiftUI / AppKit 原生壳层，CodeMirror 6 编辑表面，Go / QuickJS 插件。默认 One Dark Pro，内置六类语言的 LSP 接入设计，并通过独立 provider 支持编译、调试与 ESP-IDF。
+macOS 原生代码编辑器。SwiftUI / AppKit 工作区承载一个 WKWebView，使用本地 CodeMirror 6 编辑；Go 与 QuickJS 扩展独立执行，应用运行不需要 Node / Electron。默认主题为 One Dark Pro。
 
-**当前阶段：产品与技术设计已整理；尚无可运行 App。** 本轮交付设计、可编辑界面图、数据契约、配置样例和实施验收计划。效果图中的代码、设备和构建结果是演示；内存与时延数字是待测目标。
-
-![Woody 主工作区设计](docs/design/woody-workspace.png)
-
-## 阅读入口
-
-| 内容 | 文件 |
-|---|---|
-| 产品定位、完整操作流程、输入/焦点、主题/快捷键 | [产品与交互](docs/01-product-and-ux.md) |
-| 单WK/双pane、文档所有权、增量同步、进程与缓存 | [技术架构](docs/02-architecture.md) |
-| Go sidecar、共享QuickJS helper、RPC、Host API与贡献点 | [插件平台](docs/03-plugin-platform.md) |
-| Task DAG / BuildArtifact / DAP / LLDB / ESP32 GDB-OpenOCD | [编译、调试与ESP-IDF](docs/04-build-debug-embedded.md) |
-| C/C++、Swift、Python、Go、TypeScript的真实服务选择 | [语言服务](docs/05-language-services.md) |
-| footprint口径、内存预算、渲染/IME、大文件、性能验收 | [性能计划](docs/06-performance-plan.md) |
-| 实施顺序、内置插件清单、要求逐条覆盖 | [交付与验收](docs/07-delivery-plan.md) |
-| 重要选型、替代方案及重评条件 | [设计决策](docs/decisions/README.md) |
-| schema、bridge协议、工作区/主题/快捷键/构建/调试样例 | [数据契约](contracts/README.md) |
-| 可编辑SVG、PNG、设计令牌与来源 | [界面资产](docs/design/README.md) |
-
-## 核心选择
-
-- 每工作区窗口一个 WKWebView，最多两个可见 CodeMirror pane；普通输入不等待Swift往返，标签页不创建新WebView。
-- 壳层、文件树、命令面板和调试面板原生绘制；主题和快捷键共享同一registry/token源。
-- 主题等声明包零执行进程；轻插件懒起共享QuickJS helper；Go插件为独立stdio可执行文件。应用和内置插件不带Node/Electron。
-- LSP客户端与进程生命周期在Swift宿主；TypeScript选择原生Go服务，并在发行variant禁用npm自动类型获取。其他大型SDK按需使用本机工具链。
-- 编译器通过TaskPlan与BuildArtifact交付结果，调试统一走DAP。主机C/C++/Swift接LLDB-DAP；ESP32接独立Go DAP↔MI桥、Espressif GDB与OpenOCD。
-- 隐藏文档降冷、viewport装饰、按需语言服务、有界输出控制成本；完整性能数据包含WebKit和外部工具，不只看主PID。
-
-首发范围与后续接入口在交付计划明确。下一步实现从P0的输入/视觉/内存原型开始，本轮没有以空工程或mock宣称功能完成。
-
-## 设计交付检查
-
-有 Python 3.10+ 和 uv 时运行一次：
+**当前已有可运行的 Release App：`dist/Woody.app`。** 本机包为 Apple Silicon、macOS 14+，采用本地 ad hoc 签名。它可以直接打开，也可以复制到 Applications；尚未做 Developer ID 公证发行。
 
 ```sh
-uv run --no-project --with-requirements scripts/requirements-design.txt python3 scripts/verify_design.py
+open dist/Woody.app
 ```
 
-也可在自行创建的Python venv中安装 `scripts/requirements-design.txt` 后执行脚本。检查本地schema、样例、引用、任务图、主题一致性、文档链接、SVG/PNG结构；它不启动App、插件、工具链或硬件，不代表语言/调试/性能验收通过。
+![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
 
-本仓库未选择Woody项目自身的开源许可证；第三方主题来源与声明见设计资产目录。初始化仅在本地，不关联远端仓库。
+## 使用
+
+`⌘⇧O` 打开工程目录，`⌘O` 打开文件，`⌘P` 快速打开，`⌘⇧P` 显示命令面板。编辑支持双栏、共享撤销、查找替换、折叠和增量保存。`⌘B` 构建，`F5` 启动或继续调试；点击代码左侧 gutter 设置断点，调试侧栏显示调用栈、作用域和变量。
+
+- **语言服务**：C / C++ 使用 clangd，Swift 使用 SourceKit-LSP，Python 使用 pylsp，Go 使用 gopls，TypeScript 使用随包配送的原生 TypeScript 7.0.2。通过 View → Language Tools 查看状态、安装支持的工具或指定路径。Swift、clangd 和 LLDB 跟随所选 Xcode 工具链；大型 SDK 按需使用本机安装。
+- **构建与调试**：识别 CMake、SwiftPM、Go、Python、TypeScript 和单文件工程。自定义任务放在 `.woody/tasks.json`，调试配置放在 `.woody/launch.json`。主机原生程序使用 LLDB-DAP，Python 使用 debugpy，Go 使用 Delve。编译任务与调试适配器通过本次运行的产物关联。
+- **ESP-IDF**：探测本机 SDK，也可在 ESP-IDF → Select SDK 指定。底部 ESP-IDF 页选择芯片、串口和 OpenOCD board；提供配置、menuconfig、构建、烧录、串口监视和 GDB/OpenOCD 调试。烧录需连接设备，硬件断点需 JTAG。Xtensa 与 RISC-V 路径由 SDK 工具链解析。
+- **主题与快捷键**：`⌘,` 打开 Settings。Appearance 可导入或编辑主题 JSON；Keybindings 可编辑用户 / 工作区绑定、查看来源和冲突后 Apply。优先级为用户 → 工作区 → 插件 → 默认，支持 `when` 和双键 chord。
+- **扩展**：侧栏 Extensions 可安装本地目录、启用、禁用、卸载和运行命令。内置 QuickJS 插件提供文件头、选区转换，Go 插件提供时间戳、文档统计，主题包不启动执行进程。新增编译 / 调试语言可参考已跑通的 [独立 provider 示例](SDK/Examples/native-provider/README.md)。可参考 [Go SDK](SDK/Go/README.md)、[QuickJS helper](Runtimes/QuickJSHost/README.md) 和 [示例扩展](Extensions)。
+
+设置保存在 `~/Library/Application Support/Woody/User`，工作区覆盖在 `.woody/workspace.json`。Python 调试器与语言工具使用受管目录，不执行全局 pip 安装。TypeScript 关闭自动 npm 类型获取；项目已有的 `node_modules/@types` 仍可读取。
+
+## 从源码构建
+
+需要 Xcode / Swift 6、Go、Bun 和 Python 3。Bun 只用于生成浏览器编辑资产；用户运行 App 不需要 Bun、Node 或 npm。首次构建会获取 SwiftPM 依赖及原生 TypeScript 压缩包。
+
+```sh
+scripts/build-app.sh release
+open dist/Woody.app
+```
+
+开发构建可用 `scripts/build-app.sh debug`。打包脚本会编译 Go 扩展、QuickJS C helper、Go DAP/MI 适配器，收集资源与第三方声明，并对 `.app` 做本地签名。当前架构的 Go 插件二进制由脚本生成，不提交 Git。
+
+## 已执行的验证
+
+运行记录及限制见 [交付与验收](docs/07-delivery-plan.md) 和 [实现状态](planning/implementation-status.md)。已有真实工具链证据包括六种语言的补全、定义、hover、格式化、重命名及诊断；C / C++ / Swift 的 LLDB；Python / Go 调试；ESP-IDF Xtensa 构建以及 ESP32 QEMU 的 GDB 断点、变量和单步。
+
+```sh
+scripts/run-app-smoke.sh                   # 打包 App：编辑、主题、快捷键、插件、构建、LLDB
+Fixtures/run-build-debug-smoke.sh --matrix # C / C++ / SwiftPM 的真实构建调试
+Fixtures/run-language-debug-smoke.sh       # 需要已安装 debugpy / Delve
+Runtimes/QuickJSHost/smoke.sh               # 真实 QuickJS / Go runtime 与生命周期
+scripts/run-app-benchmark.sh              # Release footprint 与编辑测量；每次使用新输出目录
+```
+
+性能报告区分宿主、WebKit 和工具成本，区分同步编辑 CPU 时间与下一帧代理。锁屏时 WebKit 暂停动画帧，报告会保留缺口，不生成虚假的时延。物理 ESP32 烧录 / JTAG、RISC-V 工具链、真实 IME 人工确认与物理按键到显示验收仍有环境限制，详见验收记录。TypeScript 首版提供编辑和构建，不包含浏览器 / Node 调试器。
+
+## 实现入口
+
+| 内容 | 位置 |
+|---|---|
+| 原生工作区、设置、主题、快捷键 | [Sources/WoodyApp](Sources/WoodyApp) |
+| 文档、LSP、任务、调试、扩展管理 | [Sources/WoodyCore](Sources/WoodyCore) |
+| 单 WebView / 双 pane 编辑器 | [Editor/src/editor.ts](Editor/src/editor.ts) |
+| ESP32 DAP ↔ GDB/MI | [Adapters/GDBMI](Adapters/GDBMI) |
+| 协议及配置样例 | [contracts](contracts/README.md)、[Fixtures](Fixtures) |
+| 设计基线与性能候选目标 | [docs](docs/07-delivery-plan.md) |
+| 第三方声明 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+
+Git 仓库仅在本地初始化，尚未关联远端。Woody 自身源码尚未指定开源许可证。

@@ -168,7 +168,7 @@ DAP 与插件 RPC 都使用 `Content-Length` + UTF-8，但 **DAP 不是 JSON-RPC
 
 SwiftPM 为完整默认路径，SourceKit-LSP 使用其项目识别和构建上下文；普通 TaskPlan 只描述执行步骤，不等同 BSP。未来 Xcode/BSP 插件另行提供语义构建上下文，把选定 SDK/target/configuration 与 LSP 对齐；不能仅注册 `xcodebuild` 任务就宣称完整 Xcode 语义、签名或 simulator 支持。
 
-App 内的 TypeScript 构建与 LSP 使用相同已 pin 原生发行 variant 和标准库；LSP 入口为 `tsc --lsp --stdio`。上游存在 npm 自动类型获取 hook，Woody variant 必须按 [语言服务打包策略](05-language-services.md) 禁用/替换该 callback，并在 P2 验证无 node/npm/npx 环境与子进程树。不能仅凭“Go 编译出的二进制”推导没有 Node 依赖。
+App 内 TypeScript 构建与 LSP 使用相同 pin 的官方原生 7.0.2 executable 与标准库；LSP 入口为 `tsc --lsp --stdio`。通过上游配置关闭 npm ATA，并以正反对照 spy 验证，详见 [语言服务打包策略](05-language-services.md)。无需自建引擎分叉；不能仅凭 Go 二进制推导无 Node 依赖。
 
 TypeScript 调试的后续插件接入步骤已固定：`DebugAdapterFactory` 注册新 ID → 启动外部 Deno `--inspect-brk` → Go adapter 连接其 WebSocket CDP → 映射 script/source map/breakpoint/pause/frame/evaluate → 对宿主提供 DAP。该转换器须独立交付并验收，首版不能靠注册一份 launch.json 假称完成 TS 调试。浏览器项目也需独立 CDP 目标发现与 source map 策略。[Deno 调试协议](https://docs.deno.com/runtime/fundamentals/debugging/)
 

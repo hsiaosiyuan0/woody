@@ -1,0 +1,13 @@
+{
+  "id": "woody.theme",
+  "name": "One Dark Pro Theme",
+  "description": "Shared native/editor color tokens. Declarative package: no runtime process.",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {"woody": "^0.1.0"},
+  "runtime": {"kind": "declarative"},
+  "activationEvents": [],
+  "contributes": {
+    "themes": [{"id": "woody.theme.one-dark-pro", "label": "One Dark Pro", "appearance": "dark", "path": "themes/one-dark-pro.json"}]
+  }
+}

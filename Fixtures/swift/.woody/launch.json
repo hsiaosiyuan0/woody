@@ -1,0 +1,1 @@
+{"version":"1","configurations":[{"id":"debug.swift","name":"Swift LLDB","type":"woody.lldb","request":"launch","preLaunchTask":"build.swift","program":"${artifact:build.swift:executable}"}]}

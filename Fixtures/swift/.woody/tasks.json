@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "tasks": [
+    {
+      "id": "build.swift",
+      "label": "Build SwiftPM fixture",
+      "providerTask": {
+        "providerId": "woody.swiftpm",
+        "action": "build",
+        "buildConfiguration": "debug"
+      },
+      "kind": "provider"
+    }
+  ]
+}

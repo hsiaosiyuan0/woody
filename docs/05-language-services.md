@@ -1,6 +1,6 @@
 # 语言服务与内置语言方案
 
-状态：设计基线，尚未实现客户端或服务器集成。查证日期：2026-11-25。内置语言是产品能力，不意味着启动时把所有服务器和 SDK 加载进内存。
+状态：语言服务设计基线；六类真实服务已集成，运行证据见 [实施记录](07-delivery-plan.md)。查证日期：2026-11-25。内置语言是产品能力，不意味着启动时把所有服务器和 SDK 加载进内存。
 
 ## 1. 内置能力的定义
 
@@ -35,9 +35,9 @@ grammar 映射以 CM 官方 [language-data](https://github.com/codemirror/langua
 
 查阅官方迁移仓库可知原生工程已迁至 TypeScript 主仓。不能继续拿旧预览 README 的 WIP 表或 `tsgo` 名称当作发行接口。当前主仓的原生入口与 LSP 子命令是对接依据，发布时以所 pin 的源代码和二进制 smoke 为准。[原生入口](https://github.com/microsoft/TypeScript/tree/main/tsc/cmd/tsc)
 
-选择 **Woody 打包的原生 TypeScript Go server**：从 pin 的官方源构建/取得 Mach-O 与标准库，只运行 native executable。上游 npm 包中的 wrapper / JS API 不进入编辑器。服务仍可能为 JS 自动类型获取调用 npm；因此 Woody 发行 variant 明确禁用 automatic type acquisition，并在构建时移除/替换 npm install callback，返回结构化“自动类型获取关闭”。项目显式已有 `node_modules/@types` 是可读的类型文件，不要求运行 Node。该小补丁需保存源 ref / patch / NOTICE，并跟随 upstream 更新，不另做语言服务分叉。
+选择 **Woody 打包的原生 TypeScript Go server**：pin 官方 7.0.2 Mach-O 与标准库，直接运行 `tsc --lsp --stdio`，不配送 npm 的 JS wrapper。上游提供的 `js/ts.tsserver.automaticTypeAcquisition.enabled=false` 与兼容 `typescript.disableAutomaticTypeAcquisition=true` 设置足以关闭 npm 自动类型获取，无需修改引擎源代码。`runExternalCode=false` 单独使用不能关闭 ATA。
 
-这是必须实现和验收的打包策略，当前仓库没有该 binary 或补丁。验收在 PATH 无 node/npm/npx 的环境，覆盖 TS、TSX、monorepo project references、缺失类型与 JavaScript implicit project；观察子进程树确认没有隐性 npm 启动。不使用“可执行文件是 Go”单独证明无 Node 依赖。官方原生 LSP 入口的 npm hook 可见 [LSP 实现](https://github.com/microsoft/TypeScript/blob/main/tsc/cmd/tsc/lsp.go)。
+实际正反对照检查见 `scripts/TypeScriptNoNodeSmoke.swift`：启用 ATA 的 JS implicit project 调用 npm spy 一次，使用 Woody 设置后零次；spy 是本地 shell 记录器，不执行 Node / npm 或网络安装。六类 LSP smoke 另行验证真实 TS 补全、定义、hover、格式化、rename 和诊断。这些证据不等于完整 monorepo / TSX 项目矩阵全部通过。
 
 若指定版本缺少某项能力则状态页显示真实缺口，补齐受管原生版本后才通过该项验收；不自动换回 Node tsserver。Deno LSP 适用于用户选择的 Deno 工程，可作为可选 adapter，不用它替代通用 TypeScript/tsconfig 语义。
 

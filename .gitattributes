@@ -1,0 +1,3 @@
+# Preserve upstream QuickJS sources verbatim and Bun's generated browser asset.
+Vendor/QuickJS/** -whitespace
+Sources/WoodyApp/Resources/Editor/editor.js -whitespace linguist-generated=true

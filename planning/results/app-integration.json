@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-25",
+  "sourceReport": "/tmp/woody-app-smoke.XbvNwo/report.json",
+  "appBinarySHA256": "6fd892d3cfc3f5929a032e5e2bc0cb564b542febc08e29ebff6b453d2ae7951c",
+  "scope": "Actual portable Release App, automated core integration and native Unicode input. System Chinese IME requires separate manual verification.",
+  "checks": {
+    "passed": true,
+    "runtime": "SwiftUI/AppKit + WKWebView + CodeMirror 6",
+    "nativeUnicodeInput": true,
+    "utf16IncrementalEdit": true,
+    "undo": true,
+    "splitSharedHistory": true,
+    "quickJSPlugin": true,
+    "goPlugin": true,
+    "save": true,
+    "themeImportAndHotReload": true,
+    "customKeybindingLocalEvent": true,
+    "disabledKeybindingConsumed": true,
+    "extensionProcessAPI": true,
+    "appLSPCompletionCount": 100,
+    "appBuildAction": true,
+    "appDebugAction": true,
+    "appDebugStepLine": 5,
+    "appDebugEvaluation": "42",
+    "appDebugVariables": [
+      {
+        "name": "a",
+        "value": "19"
+      },
+      {
+        "name": "b",
+        "value": "23"
+      },
+      {
+        "name": "result",
+        "value": "268435455"
+      }
+    ],
+    "extensionBuildDebugProviders": {
+      "buildRunId": "ACA88355-2C21-43CB-9A4A-B508A8C6B613",
+      "evaluation": "42",
+      "program": "/tmp/woody-app-smoke.XbvNwo/project/.woody/plugin-program",
+      "stepLine": 5
+    },
+    "systemChineseIMEVerification": "manual-required: local synthetic key events returned ASCII with the current input-method state",
+    "resourceBundle": "/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Woody_WoodyApp.bundle",
+    "extensionDirectories": [
+      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.go-tools",
+      "/private/tmp/woody-app-smoke.XbvNwo/project/.woody/extensions/native-provider",
+      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.theme",
+      "/private/tmp/woody-portable.YlEzmC/Woody.app/Contents/Resources/Extensions/woody.quickjs-tools"
+    ]
+  }
+}

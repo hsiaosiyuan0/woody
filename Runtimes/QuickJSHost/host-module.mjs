@@ -1,0 +1,15 @@
+const host = globalThis.woody;
+export const commands = host.commands;
+export const documents = host.documents;
+export const tasks = host.tasks;
+export const build = host.build;
+export const debug = host.debug;
+export const languages = host.languages;
+export const toolchains = host.toolchains;
+export const devices = host.devices;
+export const views = host.views;
+export const settings = host.settings;
+export const output = host.output;
+export const process = host.process;
+export const workspace = host.workspace;
+export default host;

@@ -1,6 +1,6 @@
 # 插件平台与运行时设计
 
-状态：设计基线，尚未实现。本文定义 Woody 的插件边界和协议；所有资源数值是待验证的预算，不是实测结果。Build/Debug 的任务与产物模型见 [编译与调试设计](04-build-debug-embedded.md)，语言服务见 [LSP 设计](05-language-services.md)，测量口径见 [性能计划](06-performance-plan.md)。
+状态：插件设计基线；Go / QuickJS 已实现，实际 API 与生命周期见 SDK、示例和 [实施记录](07-delivery-plan.md)。本文定义 Woody 的插件边界和协议；所有资源数值是待验证的预算，不是实测结果。Build/Debug 的任务与产物模型见 [编译与调试设计](04-build-debug-embedded.md)，语言服务见 [LSP 设计](05-language-services.md)，测量口径见 [性能计划](06-performance-plan.md)。
 
 ## 1. 决策
 

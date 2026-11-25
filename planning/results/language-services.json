@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-25",
+  "kind": "actual installed LSP servers",
+  "source": "scripts/LanguageSmoke.swift",
+  "results": [
+    {
+      "completionCount": 7,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 10,
+      "hover": true,
+      "language": "c",
+      "passed": true,
+      "renameFileCount": 2
+    },
+    {
+      "completionCount": 6,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 10,
+      "hover": true,
+      "language": "cpp",
+      "passed": true,
+      "renameFileCount": 2
+    },
+    {
+      "completionCount": 200,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 9,
+      "hover": true,
+      "language": "swift",
+      "passed": true,
+      "renameFileCount": 1
+    },
+    {
+      "completionCount": 160,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 1,
+      "hover": true,
+      "language": "python",
+      "passed": true,
+      "renameFileCount": 1
+    },
+    {
+      "completionCount": 46,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 14,
+      "hover": true,
+      "language": "go",
+      "passed": true,
+      "renameFileCount": 1
+    },
+    {
+      "completionCount": 1061,
+      "definitionCount": 1,
+      "diagnosticCount": 1,
+      "errorCount": 1,
+      "formatEditCount": 10,
+      "hover": true,
+      "language": "typescript",
+      "passed": true,
+      "renameFileCount": 1
+    }
+  ]
+}

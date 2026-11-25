@@ -1,67 +1,35 @@
-# 实施拆分与验收
+# 实施与验收记录
 
-本轮完成的是**产品与技术设计**。以下P0–P4均为后续实现计划，当前全部未开始；未建立能启动的App，也未执行语言、编译、调试或硬件验收。不用占位main、空Package.swift或假绿色测试替代这些交付。
+2026-11-25：设计阶段已进入可运行实现。`scripts/build-app.sh release` 生成完整 `dist/Woody.app`；不能再用设计图或协议 schema 代替运行结果。本文记录当前证据，原设计中的性能候选阈值仍见 [性能计划](06-performance-plan.md)，未测项目不视为通过。
 
-## 1. 先证明成本最高的部分
+## 要求与实现
 
-第一条纵向路径：打开C++文件 → CM输入与中文IME → native增量保存 → clangd补全 → CMake build → 本次artifact → lldb-dap断点 / 单步。它同时验证native壳层、WebKit视觉、版本桥、扩展注册、任务和调试；不先建设插件市场或实现一堆只返回空结果的SDK。
-
-紧接着做ESP-IDF真实路径，尽早暴露Go DAP↔MI桥工作量，不能留到界面完成后才发现设备调试路径不可用。Swift/Python/Go/TS共享同一协议层，各自补工具链适配和真实fixture。
-
-## 2. 里程碑和可以并行的工作
-
-| 阶段 | 必须交付 | 依赖 / 可并行 | 退出证据 |
-|---|---|---|---|
-| P0 编辑技术spike | 可运行SwiftUI App，单WK/双pane，CM6本地bundle，OneDarkPro映射，增量mirror/save，中文IME，release profile | App/EditorBridge与字体视觉可并行；共同遵守bridge契约 | PF-01/03/04/06基准，IME/undo/save竞态；若失败先调整架构 |
-| P1 编辑产品与平台 | 文件树、tabs/search/palette、主题/快捷键UI、配置hot reload、cold recovery；QuickJS helper、Go SDK、统一registries与ProcessSupervisor/PTY | Core/AppShell、插件runtime、任务/PTY可并行；SDK先生成共同wire类型 | UX-02/03/04、真实两类插件示例、禁用后registration和进程回收、PF-07/08/09 |
-| P2 六类LSP | Swift LSP client、按需server manager、六类grammar/adapters、工具管理页、native TS发行variant与toolchain lock | 共用LSP wire完成后可分语言接入；不各写一个客户端 | LS-C/SW/PY/GO/TS/UTF/LIFE全部fixture记录；无Node PATH过程trace |
-| P3 通用编译与主机调试 | Task DAG/cancel/output/matchers、artifact store、CMake/SwiftPM/Go/Python/nativeTS providers、DAP client、LLDB/debugpy/Delve、任务PTY | DAP客户端与build provider可并行，按schema交汇；Go MI bridge此时并行实现 | C/C++和Swift真实断点/单步/变量，Python/Go实际debug，build失败不跑旧artifact，取消清理 |
-| P4 ESP-IDF与完整性能收口 | IDF探测/env、configure/menuconfig/build/flash/monitor、DeviceProvider、OpenOCD、Go DAP↔MI、两架构板卡；release打包 | IDF build/device与MI adapter分工，共享资源租约/产物；依赖P1/P3基础 | Xtensa ESP32与RISC-V ESP32各真实验收，完整PF/UX回归、峰值内存及长时间平台期 |
-
-P1中`PTY`为任务终端，不增加通用shell产品。实现工作可以并行，但一个人负责核心协议/类型归并，另一人对输入和process lifetime做交叉review；共享模块不同时重写。首次原型通过前不承诺交付日期或虚构天数。
-
-## 3. 内置插件交付清单
-
-| 插件包职责 | 默认runtime | 需要交付的具体内容 |
+| 原始要求 | 当前实现 | 运行证据 |
 |---|---|---|
-| `woody.theme` / editor commands | declarative + Host native handlers | OneDarkPro token JSON、主题adapter、默认绑定；不启动插件进程 |
-| C/C++ language | 声明 + QuickJS resolver | clangd/toolchain/compilation database/settings，C与C++共用兼容server |
-| Swift language / SwiftPM | 声明 + QuickJS resolver | toolchain联动、SwiftPM build产物、SourceKit上下文、matching LLDB |
-| Python | 声明 + QuickJS resolver | venv选择、受管pylsp依赖集、Jedi环境、debugpy adapter |
-| Go | 声明 + QuickJS resolver | gopls、go build/test plan、Delve TCP DAP |
-| TypeScript | 声明 + QuickJS resolver | native compiler/server + 标准库、无npm variant、tsconfig、build；Deno可选run |
-| CMake | QuickJS | configure/build presets/target/artifact/compileCommands；不参与DAP会话 |
-| LLDB | 声明 + QuickJS resolver | stdio descriptor、launch映射、matching toolchain；无需LLDB进App进程 |
-| ESP-IDF | QuickJS + 独立Go adapter | SDK env/build/device/flash/monitor/OpenOCD计划；Go桥只处理DAP↔MI |
+| 当前目录 Git 工程与实际 App | SwiftPM 工程、打包脚本、图标、资源、原生菜单及 `.app` | 本机 Release 构建、签名与打包 App 集成检查 |
+| SwiftUI + CodeMirror 6 | 原生工作区、单 WK、最多双 pane、UTF-16 增量 mirror、保存及共享 undo | 实际 WK 中中文 / emoji 编辑、双栏共享历史、原子保存；行号与内容几何一致 |
+| Go / QuickJS 插件，无 Node 大运行时 | 原生 Go stdio SDK、嵌入真实 QuickJS 的共享 helper、3 个内置扩展 | 实际运行两类扩展编辑文件；runtime 检查含异步 RPC、内存 / 死循环限制、卸载和进程回收 |
+| 自定义主题与快捷键，One Dark Pro 默认 | 设置页、主题导入 / 编辑、用户及工作区 JSON、来源与冲突显示、命令路由 | App 导入并热切换自定义主题；本地 NSEvent 经过原生事件循环执行自定义插件快捷键，disabled 绑定消费检查 |
+| C / C++ / Swift / Python / Go / TypeScript LSP | Swift LSP 生命周期与六种真实服务接入、按需安装 / 定位 | 各语言 fixture 的补全、定义、hover、格式化请求、rename edits、didChange 诊断；App 直接调用 clangd 补全 |
+| 解耦构建和调试，使用 LLDB | Task DAG、PTY、取消、诊断、BuildArtifact、DAP stdio / TCP；LLDB / debugpy / Delve | C / C++ CMake、SwiftPM 的真实产物 → 断点 → locals 19/23 → evaluate 42 → 单步 → 正常退出；Python venv / Go 独立真实调试 |
+| ESP32 IDF 开发 | SDK 环境、芯片 / 串口 / board、reconfigure / menuconfig / build / flash / monitor；原生 Go DAP/MI + vendor GDB / OpenOCD | IDF 5.5.1 Xtensa 完整构建及 compile_commands；真实固件在 Espressif QEMU 中经 Woody MI 桥命中 app_main、读取变量、求值、单步、detach |
+| 后续语言 / 编译 / 调试扩展 | 可注册 languageServer、build/task provider、debugAdapter；独立 TaskPlan / artifact / DAP 契约；Host process / fs API | 独立 [原生构建调试示例](../SDK/Examples/native-provider/README.md) 经真实 QuickJS Host process 定位 compiler / SDK，发布当前产物，再通过注册的独立 LLDB adapter 命中断点、求值 42、单步和退出；无需修改 App 的语言 switch |
+| 内存和渲染效率 | 标签复用 WK、隐藏 clean 文档 LRU、文本变更不逐键发布 Workspace、viewport 编辑、有界输出、按需工具进程 | Release 空工作区及 10×100 KiB 报告；具体数值、覆盖范围和帧测量限制见实现状态 |
 
-语言、构建和调试可以拆包维护，即使发行时同目录配送，也通过registry解耦。Go示例插件用于证明外部binary SDK，内置轻resolver不应为“展示Go支持”改成多进程常驻。
+## 可复现入口
 
-## 4. 用户要求逐条覆盖
+- App：`scripts/run-app-smoke.sh`。使用临时工程和独立 `WOODY_DATA_DIR`，报告、实际窗口 / 编辑器截图在输出的 `/tmp/woody-app-smoke.*`。
+- C / C++ / Swift：`Fixtures/run-build-debug-smoke.sh --matrix`。真实 CMake / SwiftPM / LLDB；同时检查 PTY 及取消整个进程组。
+- Python / Go：`Fixtures/run-language-debug-smoke.sh`。Python 目标为没有安装 debugpy 的项目 venv，由独立受管 adapter 驱动；Go 使用 Delve TCP DAP。
+- ESP：`Fixtures/run-embedded-debug-smoke.sh <已构建工程目录> [ESP-IDF SDK]`。构建合并 QEMU flash 镜像，运行 CPU / ROM / flash 与真实 GDB，不执行物理烧录。
+- LSP：`scripts/LanguageSmoke.swift` 与 `scripts/TypeScriptNoNodeSmoke.swift`，使用 Language / Transport 的真实实现；后者验证 ATA 开启对照组触发 spy、Woody 设置关闭后 spy 为零。
+- 扩展：`Runtimes/QuickJSHost/smoke.sh`。使用真实 QuickJS 引擎及编译后的 Go 扩展；App 检查另行证明真实文档编辑。
+- 性能：`scripts/run-app-benchmark.sh [新的结果目录]`。LaunchServices 独立实例、SDK physical footprint、开发脚本 opt-in coalition 归属探测（不链接发行 App）；原始样本在 ignored 的 `planning/results/local`。
 
-| 要求 | 本轮可审阅证据 | 后续运行验收 |
-|---|---|---|
-| 当前目录Git工程 | README、版本化设计/契约/预览、初始commit | App源码后续进入同repo |
-| CM6 + SwiftUI | [架构](02-architecture.md)、[bridge](../contracts/editor-bridge.md)、[工作区图](design/woody-workspace.png) | P0真实WK + SwiftUI输入/视觉 |
-| 插件、主题、自定义快捷键 | [插件平台](03-plugin-platform.md)、三类manifest、theme/keybinding schema与样例 | P1真实Go/QuickJS执行、主题热切换、冲突与卸载 |
-| LSP与C/C++/Swift/Python/Go/TypeScript | [语言矩阵](05-language-services.md)、workspace配置 | P2各语言fixture；不以generic连接代替语言能力 |
-| build/debug与LLDB | [构建调试](04-build-debug-embedded.md)、tasks/launch/artifact schema | P3 build→本次产物→断点/单步 |
-| ESP32 IDF开发 | [ESP工作流](04-build-debug-embedded.md#7-esp-idf-完整工作流)、资源租约/MI桥设计 | P4 SDK + Xtensa/RISC-V真实板卡 |
-| 后续编译调试语言扩展 | Provider/TaskPlan/BuildArtifact/DAP独立契约 | 新语言插件不修改Shell或语言switch |
-| Go或QuickJS插件、无Node大runtime | 两种SDK同wire、QuickJS调度、Go sidecar、native TS策略 | 进程树与缺Node环境smoke，非空假插件 |
-| 默认OneDarkPro | 源token、[可编辑SVG](design/woody-workspace.svg)、运行时主题样例 | P0/P1 Retina实机与hot reconfigure |
-| 内存和渲染高效 | [性能预算与场景](06-performance-plan.md)、not-run结果模板 | PF-01–10、WebKit/inclusive footprint、时延代理/实际显示区分 |
-| 先一次完成设计、适度验证 | 本轮完整设计包与一次统一检查 | 分里程碑收口，只在变更/失败时重跑相关项 |
+## 尚未有足够证据的验收
 
-## 5. 主要实施风险与确定的应对
+1. 屏幕已解锁，Release 已取得 120 次前台 rAF 代理样本，输入还原通过；具体数值见 [基线记录](../planning/results/release-baseline.json)。这是软件调度代理，不是物理按键到显示。原 16.7 ms 候选阈值不能自动视为通过。当前启用的 Rime 在本地合成键事件下返回 ASCII，系统拼音未启用；这些事件不能证明真实中文 IME，需要在运行 App 中人工确认中文提交和撤销。默认 App smoke 对此明确标为 manual-required；`scripts/run-app-smoke.sh --native-ime` 可在适用输入源状态下单独执行该项，不以默认自动化通过替代它。
+2. 未连接 ESP32 / JTAG。Xtensa 的 SDK 构建与 QEMU 调试已经执行，物理 flash、serial、OpenOCD / JTAG 未执行。现有 IDF 安装缺少 `riscv32-esp-elf-gcc/g++`，ESP32-C3 reconfigure 返回缺失工具链；不记作 RISC-V 构建或调试通过。
+3. PF-01–10 原计划中的完整长时间曲线、冷启动 p95、200 标签循环、10 MiB / 极长行、120 Hz 显示仍不能由短场景推导。数值预算是候选目标，不自动涂绿。
 
-- **WK基础内存和IME质量**：P0先测；输入留CM、stable WK identity、visibleRanges、最少dom、降冷。不能在没有App时宣布180MiB达标。
-- **ESP32调试桥**：这是一项实际Go adapter开发，不是几行launch.json。P3就做MI状态与断点/线程/变量vertical slice，P4覆盖真实芯片和探针；若vendor GDB原生DAP成熟，再按ADR决定替换，不临时引入Node adapter。
-- **Swift工具链一致性**：SourceKit、swift、lldb-dap与SDK同snapshot；Xcode schemes/iOS不混入首版SwiftPM验收。
-- **TS native打包**：跟pin source保存禁npm补丁、配套标准库与更新probe；先用原生LSP完成通用TS，不把Deno当语义等价替代。
-- **日志与多插件放大**：输出批处理和global cap，纯声明零进程、QuickJS共享helper，所有工具受同Supervisor管理。以资源曲线证明长期平台期。
-
-## 6. 首版之外但保留接入口
-
-完整Xcode/iOS签名与simulator、远程/SSH容器开发、插件市场、协同编辑、任意第三方CM DOM模块、无限大文件编辑、TS浏览器/Node调试、完整Kconfig GUI。它们不是用户本次设计目标的阻塞项，也不能在界面上冒充已实现。Deno/CDP→DAP已在构建设计定义接法，首版没有TS debugger。
-
-开始实现时先按P0推进，不重新询问已明确的技术选型；产品范围和性能架构有实证矛盾时再提交具体变更供审阅。
+这些边界保留在交付记录中；不使用设计稿截图、模拟协议服务或更改通过阈值填补缺口。完整 Xcode / iOS、远程工作区、插件市场、任意第三方 DOM 模块、无限文件及 TypeScript 浏览器调试维持首版之外的既定范围。

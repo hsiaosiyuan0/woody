@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "tasks": [
+    {"id": "build.native", "label": "Build native fixture", "kind": "provider", "providerTask": {"providerId": "woody.cmake", "action": "build", "target": "woody-fixture", "buildConfiguration": "debug"}}
+  ]
+}

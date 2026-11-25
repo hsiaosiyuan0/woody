@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "tasks": [
+    {
+      "id": "build.native",
+      "label": "Build C++ fixture",
+      "providerTask": {
+        "providerId": "woody.cmake",
+        "action": "build",
+        "buildConfiguration": "debug"
+      },
+      "kind": "provider"
+    }
+  ]
+}
