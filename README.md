@@ -45,7 +45,7 @@ Runtimes/QuickJSHost/smoke.sh               # 真实 QuickJS / Go runtime 与生
 scripts/run-app-benchmark.sh              # Release footprint 与编辑测量；每次使用新输出目录
 ```
 
-性能报告区分宿主、WebKit 和工具成本，区分同步编辑 CPU 时间与下一帧代理。锁屏时 WebKit 暂停动画帧，报告会保留缺口，不生成虚假的时延。物理 ESP32 烧录 / JTAG、RISC-V 工具链、真实 IME 人工确认与物理按键到显示验收仍有环境限制，详见验收记录。TypeScript 首版提供编辑和构建，不包含浏览器 / Node 调试器。
+性能报告区分宿主、WebKit 和工具成本，区分同步编辑 CPU 时间与下一帧代理。锁屏时 WebKit 暂停动画帧，报告会保留缺口，不生成虚假的时延。用户已确认实际 Rime 输入、候选和一次撤销正常。物理 ESP32 烧录 / JTAG、RISC-V 工具链与物理按键到显示验收仍有环境限制，详见验收记录。TypeScript 首版提供编辑和构建，不包含浏览器 / Node 调试器。
 
 ## 实现入口
 

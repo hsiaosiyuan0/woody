@@ -52,5 +52,14 @@
       "/private/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Extensions/woody.theme",
       "/private/tmp/woody-portable.krM2zQ/Woody.app/Contents/Resources/Extensions/woody.quickjs-tools"
     ]
+  },
+  "manualVerification": {
+    "date": "2026-11-25",
+    "method": "User tested the running delivery App in Input-Check.txt with their normal Rime input method",
+    "text": "中文测试",
+    "chineseInput": true,
+    "candidateUI": true,
+    "singleUndo": true,
+    "userAnswer": "输入、候选和撤销都正常"
   }
 }

@@ -28,7 +28,7 @@
 
 ## 尚未有足够证据的验收
 
-1. 屏幕已解锁，Release 已取得 120 次前台 rAF 代理样本，输入还原通过；具体数值见 [基线记录](../planning/results/release-baseline.json)。这是软件调度代理，不是物理按键到显示。原 16.7 ms 候选阈值不能自动视为通过。当前启用的 Rime 在本地合成键事件下返回 ASCII，系统拼音未启用；这些事件不能证明真实中文 IME，需要在运行 App 中人工确认中文提交和撤销。默认 App smoke 对此明确标为 manual-required；`scripts/run-app-smoke.sh --native-ime` 可在适用输入源状态下单独执行该项，不以默认自动化通过替代它。
+1. Release 已取得 120 次前台 rAF 代理样本，输入还原通过；具体数值见 [基线记录](../planning/results/release-baseline.json)。这是软件调度代理，不是物理按键到显示，原 16.7 ms 候选阈值不视为通过。用户已在实际运行的交付 App 中使用平时的 Rime 输入“中文测试”，确认中文、候选和一次撤销均正常，记录见 [App 验收结果](../planning/results/app-integration.json)。本地合成键的 ASCII 结果不作为 IME 证据；可选 `--native-ime` 仍保留为单独实验。
 2. 未连接 ESP32 / JTAG。Xtensa 的 SDK 构建与 QEMU 调试已经执行，物理 flash、serial、OpenOCD / JTAG 未执行。现有 IDF 安装缺少 `riscv32-esp-elf-gcc/g++`，ESP32-C3 reconfigure 返回缺失工具链；不记作 RISC-V 构建或调试通过。
 3. PF-01–10 原计划中的完整长时间曲线、冷启动 p95、200 标签循环、10 MiB / 极长行、120 Hz 显示仍不能由短场景推导。数值预算是候选目标，不自动涂绿。
 
