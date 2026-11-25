@@ -1,6 +1,6 @@
 # Woody
 
-macOS 代码编辑器。AppKit 窗口承载一个 WKWebView：工具栏、文件树、标签页和面板统一使用紧凑的 Web 界面，代码使用本地 CodeMirror 6 编辑。Go 与 QuickJS 扩展独立执行，应用运行不需要 Node / Electron。默认主题为 One Dark Pro。
+macOS 代码编辑器。AppKit 窗口承载一个 WKWebView：工具栏、文件树、标签页和面板统一使用 Web 界面与 Solar Linear 图标；正文 14px、辅助文字 13px，通过精简重复信息保持紧凑。代码使用本地 CodeMirror 6 编辑。Go 与 QuickJS 扩展独立执行，应用运行不需要 Node / Electron。默认主题为 One Dark Pro。
 
 **当前已有可运行的 Release App：`dist/Woody.app`。** 本机包为 Apple Silicon、macOS 14+，采用本地 ad hoc 签名。它可以直接打开，也可以复制到 Applications；尚未做 Developer ID 公证发行。
 
@@ -9,6 +9,8 @@ open dist/Woody.app
 ```
 
 ![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
+
+应用图标采用原创牛仔玩偶形象，源图及 imagegen 提示词见 [AppIcon](Assets/AppIcon/README.md)。Solar 的固定版本、原始 SVG 与 CC BY 4.0 署名见 [图标来源](Vendor/Solar/ATTRIBUTION.md)。
 
 ## 使用
 
@@ -36,7 +38,7 @@ open dist/Woody.app
 
 ## 已执行的验证
 
-运行记录及限制见 [交付与验收](docs/07-delivery-plan.md) 和 [实现状态](planning/implementation-status.md)。本轮 [Web 工作区验收](planning/results/web-workbench.json) 覆盖真实右键剪贴板、zsh 交互、输出隔离、鼠标断点 / F5 / LLDB 及工作区清理。已有真实工具链证据还包括六种语言的补全、定义、hover、格式化、重命名及诊断；Python / Go 调试；ESP-IDF Xtensa 构建以及 ESP32 QEMU 的 GDB 断点、变量和单步。
+运行记录及限制见 [交付与验收](docs/07-delivery-plan.md) 和 [实现状态](planning/implementation-status.md)。最新 [Solar 与界面精简验收](planning/results/solar-refinement.json) 已在可见窗口通过 Hover 定位、绘制和完整 App 交互回归；示例提示仅显示一份签名，正文与不同 overload 保留。此前 [Web 工作区验收](planning/results/web-workbench.json) 覆盖真实右键剪贴板、zsh 交互、输出隔离、鼠标断点 / F5 / LLDB 及工作区清理。已有真实工具链证据还包括六种语言的补全、定义、hover、格式化、重命名及诊断；Python / Go 调试；ESP-IDF Xtensa 构建以及 ESP32 QEMU 的 GDB 断点、变量和单步。
 
 ```sh
 scripts/run-app-smoke.sh                   # 打包 App：编辑、主题、快捷键、插件、构建、LLDB

@@ -1,0 +1,304 @@
+{
+  "upstream": "https://github.com/480-Design/Solar-Icon-Set",
+  "commit": "44017167688b49109d88ae6a98979b23d8950db0",
+  "author": "480 Design / Damir Tuarshe",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "license_metadata": "https://github.com/iconify/icon-sets/blob/master/collections.json",
+  "icons": {
+    "file": {
+      "name": "File",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Files/File.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Files/File.svg",
+      "sha256": "2aad656d012ef2817975176543463d1c295a2332c12db0ebe82b08684ffba01e"
+    },
+    "folder": {
+      "name": "Folder",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Folders/Folder.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Folders/Folder.svg",
+      "sha256": "e2d4853bcc809c882d9897d785a76821999890287f7ee246fc5a85e736cc2315"
+    },
+    "magnifer": {
+      "name": "Magnifer",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Search/Magnifer.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Search/Magnifer.svg",
+      "sha256": "0b976930089d4a706f617a45c42d93c44dcba3e23c13d7eee0da919e2680e417"
+    },
+    "bug-minimalistic": {
+      "name": "Bug Minimalistic",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Bug Minimalistic.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Bug%20Minimalistic.svg",
+      "sha256": "45a1d57edb7c3e298be0ce00ba2d93bda91e1b26696e6ce37c69aeccd4ab2de2"
+    },
+    "widget": {
+      "name": "Widget",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Settings, Fine Tuning/Widget.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Settings%2C%20Fine%20Tuning/Widget.svg",
+      "sha256": "4a8b2b2f251bb60a2d4895c132614deeeb3ca8ab2c8e9aeab66cd319b2f918a7"
+    },
+    "settings": {
+      "name": "Settings",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Settings, Fine Tuning/Settings.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Settings%2C%20Fine%20Tuning/Settings.svg",
+      "sha256": "020de49c920d517cbed5465380b7564e2ff7a942db047bba0a566061a860b4a3"
+    },
+    "ruler-cross-pen": {
+      "name": "Ruler Cross Pen",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Design, Tools/Ruler Cross Pen.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Design%2C%20Tools/Ruler%20Cross%20Pen.svg",
+      "sha256": "eafcfa82ee78dbbe74ec41d83a98f2344bdafdf0aa693241240c44b184ea1620"
+    },
+    "alt-arrow-right": {
+      "name": "Alt Arrow Right",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Alt Arrow Right.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Alt%20Arrow%20Right.svg",
+      "sha256": "b8eb007bdc2bb988162c81bb2be1471c3ea386515322bb587b7850b918d2f648"
+    },
+    "alt-arrow-down": {
+      "name": "Alt Arrow Down",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Alt Arrow Down.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Alt%20Arrow%20Down.svg",
+      "sha256": "2dda427f7bdc678eff266c39087884c2b9e11e3d09889987e9635aee78641bbb"
+    },
+    "close-circle": {
+      "name": "Close Circle",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Close Circle.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Close%20Circle.svg",
+      "sha256": "2639a93a69fdb86e812624fa731e3481bf57b56a6d465fb7b3931b90bb26978a"
+    },
+    "play": {
+      "name": "Play",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Video, Audio, Sound/Play.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Play.svg",
+      "sha256": "b278257da4dc4f9010895a16cd67bbf446bf4f00b3964c641a6ee7809e52e49e"
+    },
+    "pause": {
+      "name": "Pause",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Video, Audio, Sound/Pause.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Pause.svg",
+      "sha256": "6b3bad15a0563646e7f6979bcc6fe109c5b5b696f71a88a1694214549a1bc6ae"
+    },
+    "stop": {
+      "name": "Stop",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Video, Audio, Sound/Stop.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Stop.svg",
+      "sha256": "1ab824bc7e73a4df86a439e6880b918849318a182eecb19605a1ec35d1e1cba6"
+    },
+    "sledgehammer": {
+      "name": "Sledgehammer",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Sledgehammer.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Sledgehammer.svg",
+      "sha256": "215215428e1c7e63996937be886571a4fdf492af41dfad2a35e8ed96733473c5"
+    },
+    "add-circle": {
+      "name": "Add Circle",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Add Circle.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Add%20Circle.svg",
+      "sha256": "ecb441cc3723c4be0edd7fc3bc2c55301ddc09c166c900de10fbc2e62557f386"
+    },
+    "sidebar-minimalistic": {
+      "name": "Sidebar Minimalistic",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Sidebar Minimalistic.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Sidebar%20Minimalistic.svg",
+      "sha256": "14bcc7ef42ee8c6679401ecad46e8579e1dac5554ead55afaae6d4a061d1d47e"
+    },
+    "refresh": {
+      "name": "Refresh",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Refresh.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Refresh.svg",
+      "sha256": "ed7bf8fb404480ca0a1a610764576335f04521f1d2907c01124d74c3267e6f04"
+    },
+    "menu-dots": {
+      "name": "Menu Dots",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Menu Dots.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Menu%20Dots.svg",
+      "sha256": "ffd16aefd8d5aa6fe429e9add78cb830830d53a7ce12036bfb692e4477c620d6"
+    },
+    "programming": {
+      "name": "Programming",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Programming.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Programming.svg",
+      "sha256": "aca6a78433a5bf5a59b92125fe44268e2c1cf5d69e31ac04f454d29accf714d5"
+    },
+    "check-circle": {
+      "name": "Check Circle",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Check Circle.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Check%20Circle.svg",
+      "sha256": "1654bb5c89e76d2bb92875a1b079101a7f1d1ee748cac272f4a3a27ff46470fa"
+    },
+    "danger-triangle": {
+      "name": "Danger Triangle",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Danger Triangle.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Danger%20Triangle.svg",
+      "sha256": "a086973345322372c2f9c0200c56a1a6b0b93ddc748c7bab897f77cd0f0c2c3b"
+    },
+    "info-circle": {
+      "name": "Info Circle",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Info Circle.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Info%20Circle.svg",
+      "sha256": "342a2fd528b09c5b354c2d319f3e9163c225e44753c9f2de8e1eec19de746b18"
+    },
+    "copy": {
+      "name": "Copy",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Copy.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Copy.svg",
+      "sha256": "ed17e24c5fc3654ceb57fac7af1ccdaaf0268798a030e779f09b8134ac0f9bc3"
+    },
+    "trash-bin-minimalistic": {
+      "name": "Trash Bin Minimalistic",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Trash Bin Minimalistic.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Trash%20Bin%20Minimalistic.svg",
+      "sha256": "81ece0a27dd900396c428494eff0d498d397b626a838815252781050695ef833"
+    },
+    "arrow-down": {
+      "name": "Arrow Down",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Arrow Down.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Arrow%20Down.svg",
+      "sha256": "ae9cbaa4356a6de5e763b6fdd71254955054231257aa82c0538f213d620205f3"
+    },
+    "arrow-up": {
+      "name": "Arrow Up",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Arrow Up.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Arrow%20Up.svg",
+      "sha256": "86f086a7bd31e03a039c458f2283c078ea7965afccb27d875ac96e0a7ea46ad0"
+    },
+    "skip-next": {
+      "name": "Skip Next",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Video, Audio, Sound/Skip Next.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Skip%20Next.svg",
+      "sha256": "e3a4e30449a2f3b1a52c796545ca00a1ea35ccf11953ca2b687fd3d9426b6d64"
+    },
+    "command": {
+      "name": "Command",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Command.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Command.svg",
+      "sha256": "bf43e33725d901241921fd98ae3ad04d30a6e1ae09c262f650737294d47294c3"
+    },
+    "keyboard": {
+      "name": "Keyboard",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Electronic, Devices/Keyboard.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Electronic%2C%20Devices/Keyboard.svg",
+      "sha256": "df7d877e82d7839b61bbe3f6b61a3b2942e964e1770cd5cbd81929862de18df4"
+    },
+    "usb": {
+      "name": "USB",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/USB.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/USB.svg",
+      "sha256": "0e0f0671b294c6b0e872fa175a5d8d714391a99eb3b78a695846309c0c5c402e"
+    },
+    "arrow-right": {
+      "name": "Arrow Right",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows/Arrow Right.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Arrow%20Right.svg",
+      "sha256": "ed9386d4847f5b2316bf90c0c805ee357e4c0ad58cb2b408fff6f1b5dd3f386b"
+    },
+    "square-top-up": {
+      "name": "Square Top Up",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Arrows Action/Square Top Up.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows%20Action/Square%20Top%20Up.svg",
+      "sha256": "a356d566dbb1caa4d65a740fdb1963fdd1c7d7dfb6b8c5575ac57a761621f6fb"
+    },
+    "pin": {
+      "name": "Pin",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Pin.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Pin.svg",
+      "sha256": "c1f050961e21a2a05d6f551e13bb47854e09470d459c840f34a70f75ad1367f2"
+    },
+    "record": {
+      "name": "Record",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Video, Audio, Sound/Record.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Record.svg",
+      "sha256": "7db42cf72ba7b5f1369ccf748ad3e96da6108281898e1371352f2c52267d5fbf"
+    },
+    "code-file": {
+      "name": "Code File",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Files/Code File.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Files/Code%20File.svg",
+      "sha256": "e784ba64c24b13c854c6a7568128ddcc037023e66676898de3d474705c0bc4a7"
+    },
+    "code-square": {
+      "name": "Code Square",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Code Square.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Code%20Square.svg",
+      "sha256": "bd84054bd470a59bb3c046c50bddb9b2a79f1e29942d855d0d13518770a02338"
+    },
+    "hashtag": {
+      "name": "Hashtag",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Network, IT, Programming/Hashtag.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Hashtag.svg",
+      "sha256": "4ee5d98457168641c701a4b2b98cbc422ffda2692c4bdca894c6e01795654295"
+    },
+    "box-minimalistic": {
+      "name": "Box Minimalistic",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Essentional, UI/Box Minimalistic.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Box%20Minimalistic.svg",
+      "sha256": "bf60b9bfc0d8bfad36b77d2909f1ec3aa06c14e588d2331bbaba7225bc6d0684"
+    },
+    "tag": {
+      "name": "Tag",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Money/Tag.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Money/Tag.svg",
+      "sha256": "aa83b76d43e231879c918bcea98cc376552a61310674458097745ff5ca4bbb44"
+    },
+    "text": {
+      "name": "Text",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Text Formatting/Text.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Text%20Formatting/Text.svg",
+      "sha256": "e10bbe0d3e24c6a0b3d9ba52292a5ffb77046e3f1d9706aaf4d2f208bd0fcdbf"
+    },
+    "clipboard": {
+      "name": "Clipboard",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Notes/Clipboard.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Notes/Clipboard.svg",
+      "sha256": "864239961f01a2e8ebbae5bf102ca8181ae216b698411f87eaa99001218d4cb2"
+    },
+    "text-selection": {
+      "name": "Text Selection",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Text Formatting/Text Selection.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Text%20Formatting/Text%20Selection.svg",
+      "sha256": "ca43fdeb0d77470efdec93951dce7cd8dea25014ff184d86c7f62e5260557e81"
+    }
+  }
+}

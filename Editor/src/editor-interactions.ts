@@ -1,6 +1,7 @@
 import {EditorState, Extension, RangeSet, StateEffect, StateField} from "@codemirror/state";
 import {EditorView, GutterMarker, ViewPlugin, gutter, keymap, lineNumbers} from "@codemirror/view";
 import {selectAll} from "@codemirror/commands";
+import {solarIcon} from "./icons";
 
 type Theme = {appearance?: string; editor?: Record<string, string>; ui?: Record<string, string>; syntax?: Record<string, string>};
 type HoverOptions = {theme?: Theme; openLink?: (url: string) => void};
@@ -27,38 +28,55 @@ export function installEditorInteractionStyles() {
   installedStyles = true;
   const style = document.createElement("style");
   style.dataset.woodyEditorInteractions = "true";
+  const lintMarkers = [
+    ["error", "diagnosticError", "--wb-error", "#e06c75"],
+    ["warning", "diagnosticWarning", "--wb-warning", "#e5c07b"],
+    ["info", "diagnosticInfo", "--wb-accent", "#61afef"],
+  ].map(([severity, icon, color, fallback]) => {
+    const mask = `url("data:image/svg+xml,${encodeURIComponent(solarIcon(icon))}")`;
+    // Keep CodeMirror's marker node and hover handlers, replacing only its built-in image.
+    return `.cm-editor .cm-gutter-lint .cm-lint-marker-${severity}{content:normal!important;background-image:none!important;background-color:var(${color},${fallback});-webkit-mask-image:${mask};mask-image:${mask};-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}`;
+  }).join("\n");
   style.textContent = `
-.cm-tooltip:has(.woody-hover){border:1px solid var(--woody-hover-border,#414855)!important;border-radius:7px!important;box-shadow:0 8px 28px #0005!important;overflow:hidden}
-.cm-tooltip .woody-hover{padding:0;white-space:normal;max-width:min(460px,calc(100vw - 24px));max-height:min(320px,calc(100vh - 32px));overflow:auto;background:var(--ei-background,#282c34);color:var(--ei-foreground,#abb2bf);font:12px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;user-select:text;overscroll-behavior:contain}
+.cm-tooltip:has(.woody-hover){display:flex;flex-direction:column;border:1px solid var(--woody-hover-border,#414855)!important;border-radius:7px!important;box-shadow:0 8px 28px #0005!important;overflow:hidden}
+.cm-tooltip .woody-hover{flex:1 1 auto;min-height:0;padding:0;white-space:normal;max-width:min(540px,calc(100vw - 24px));max-height:min(360px,calc(100vh - 32px));overflow:auto;background:var(--ei-background,#282c34);color:var(--ei-foreground,#abb2bf);font:13px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;user-select:text;overscroll-behavior:contain}
 .woody-hover-section{padding:10px 12px}.woody-hover-section+.woody-hover-section{border-top:1px solid var(--ei-border,#3a414d)}
 .woody-hover p{margin:0 0 7px}.woody-hover p:last-child{margin-bottom:0}.woody-hover .woody-hover-plain{white-space:pre-wrap;overflow-wrap:anywhere}
-.woody-hover h4,.woody-hover h5,.woody-hover h6{margin:0 0 7px;font-size:12px;line-height:1.4;font-weight:600;color:var(--ei-foreground,#abb2bf)}
-.woody-hover h5,.woody-hover h6{font-size:11px;color:var(--ei-muted,#9da5b4)}
+.woody-hover h4,.woody-hover h5,.woody-hover h6{margin:0 0 7px;font-size:13px;line-height:1.4;font-weight:600;color:var(--ei-foreground,#abb2bf)}
+.woody-hover h5,.woody-hover h6{color:var(--ei-muted,#9da5b4)}
 .woody-hover h4 code,.woody-hover h5 code,.woody-hover h6 code{background:none;padding:0;color:var(--ei-function,#61afef);font-weight:600}
 .woody-hover ul,.woody-hover ol{margin:4px 0 8px;padding-left:18px}.woody-hover li{margin:2px 0}.woody-hover li:last-child{margin-bottom:0}
 .woody-hover hr{border:0;border-top:1px solid var(--ei-border,#3a414d);margin:9px 0}
 .woody-hover blockquote{margin:7px 0;padding-left:9px;border-left:2px solid var(--ei-border,#414855);color:var(--ei-muted,#9da5b4)}
-.woody-hover code{font:11.5px/1.5 SFMono-Regular,Menlo,monospace;background:var(--ei-code-background,#21252b);border-radius:3px;padding:1px 4px;overflow-wrap:anywhere}
+.woody-hover code{font:13px/1.5 SFMono-Regular,Menlo,monospace;background:var(--ei-code-background,#21252b);border-radius:3px;padding:1px 4px;overflow-wrap:anywhere}
 .woody-hover-code{position:relative;margin:8px 0 0;padding:8px 10px;background:var(--ei-code-background,#21252b);border:1px solid var(--ei-border,#3a414d);border-radius:5px}
-.woody-hover-code:first-child{margin-top:0}.woody-hover-code pre{margin:0;overflow-x:auto;white-space:pre;tab-size:4}.woody-hover-code pre code{display:block;padding:0;background:none;font:11.5px/1.6 SFMono-Regular,Menlo,monospace;overflow-wrap:normal}
-.woody-hover-language{display:block;margin-bottom:5px;color:var(--ei-muted,#9da5b4);font-size:9px;line-height:1.2;text-transform:uppercase;letter-spacing:.07em}
+.woody-hover-code:first-child{margin-top:0}.woody-hover-code pre{margin:0;overflow-x:auto;white-space:pre;tab-size:4}.woody-hover-code pre code{display:block;padding:0;background:none;font:13px/1.55 SFMono-Regular,Menlo,monospace;overflow-wrap:normal}
+.woody-hover-signature{margin:0 0 9px;padding:0;border:0;background:none}.woody-hover-signature:last-child{margin-bottom:0}.woody-hover-signature pre{white-space:pre-wrap;overflow-wrap:anywhere}.woody-hover-signature .woody-hover-language{display:none}
+.woody-hover-language{display:block;margin-bottom:5px;color:var(--ei-muted,#9da5b4);font-size:13px;line-height:1.2;text-transform:uppercase;letter-spacing:.07em}
 .woody-hover .ei-keyword{color:var(--ei-keyword,#c678dd)}.woody-hover .ei-type{color:var(--ei-type,#e5c07b)}.woody-hover .ei-function{color:var(--ei-function,#61afef)}.woody-hover .ei-number{color:var(--ei-number,#d19a66)}.woody-hover .ei-string{color:var(--ei-string,#98c379)}.woody-hover .ei-comment{color:var(--ei-comment,#7f848e);font-style:italic}
 .woody-hover a{color:var(--ei-function,#61afef);text-decoration:none}.woody-hover a:hover{text-decoration:underline}.woody-hover a:focus-visible{outline:1px solid var(--ei-function,#61afef);outline-offset:2px}
-.woody-hover-truncated{margin-top:8px;font-size:10px;color:var(--ei-muted,#9da5b4)}
-.woody-editor-menu{position:fixed;z-index:1000;min-width:232px;max-width:296px;max-height:calc(100vh - 12px);overflow:auto;padding:4px;background:var(--ei-background,#252a33);color:var(--ei-foreground,#abb2bf);border:1px solid var(--ei-border,#414855);border-radius:6px;box-shadow:0 10px 32px #0006;font:12px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;user-select:none;outline:none}
+.woody-hover-truncated{margin-top:8px;font-size:13px;color:var(--ei-muted,#9da5b4)}
+.woody-editor-menu{position:fixed;z-index:1000;min-width:232px;max-width:296px;max-height:calc(100vh - 12px);overflow:auto;padding:4px;background:var(--ei-background,#252a33);color:var(--ei-foreground,#abb2bf);border:1px solid var(--ei-border,#414855);border-radius:6px;box-shadow:0 10px 32px #0006;font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;user-select:none;outline:none}
 .woody-editor-menu button{width:100%;height:26px;display:flex;align-items:center;gap:9px;margin:0;padding:0 8px;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;text-align:left;white-space:nowrap;cursor:default}
 .woody-editor-menu button:not(:disabled):hover,.woody-editor-menu button:not(:disabled):focus-visible{background:var(--ei-selection,#3b4557);color:var(--ei-foreground,#e3e7ef);outline:none}
-.woody-editor-menu button:disabled{opacity:.4}.woody-editor-menu .ei-menu-label{flex:1}.woody-editor-menu kbd{font:10px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ei-muted,#9da5b4);padding-left:14px}
+.woody-editor-menu button:disabled{opacity:.4}.woody-editor-menu .ei-menu-label{flex:1}.woody-editor-menu kbd{font:12px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ei-muted,#9da5b4);padding-left:14px}
 .woody-editor-menu .ei-menu-rule{height:1px;margin:4px 3px;background:var(--ei-border,#3a414d)}
-.woody-editor-menu .ei-menu-error{max-width:270px;padding:5px 8px;color:var(--ei-error,#e06c75);font-size:11px;white-space:normal}
-.cm-gutter.cm-breakpoints{width:18px;min-width:18px;max-width:18px;cursor:pointer}
-.cm-breakpoints .cm-gutterElement{display:flex!important;align-items:flex-start;justify-content:center;min-width:18px;padding:0!important;cursor:pointer}
-.cm-breakpoint-hit{display:flex;align-items:center;justify-content:center;width:18px;height:1lh;min-height:16px;pointer-events:none}
-.cm-breakpoint-dot{display:block;width:10px;height:10px;border:1.5px solid #e06c75;border-radius:50%;background:#e06c75;box-sizing:border-box}
-.cm-breakpoint-hit[data-state="stored"] .cm-breakpoint-dot{opacity:.85}.cm-breakpoint-hit[data-state="pending"] .cm-breakpoint-dot{background:transparent;border-style:dashed}
-.cm-breakpoint-hit[data-state="ghost"] .cm-breakpoint-dot{opacity:0;background:transparent;border-color:#7f848e}
-.cm-breakpoints .cm-gutterElement:hover .cm-breakpoint-hit[data-state="ghost"] .cm-breakpoint-dot{opacity:.75}
-.cm-lineNumbers .cm-gutterElement{cursor:pointer}.cm-lineNumbers .cm-gutterElement:hover{color:var(--ei-foreground,#d7dae0);background:var(--ei-selection,#363e4c)}
+.woody-editor-menu .ei-menu-error{max-width:270px;padding:5px 8px;color:var(--ei-error,#e06c75);font-size:13px;white-space:normal}
+.cm-gutter.cm-breakpoints{width:20px;min-width:20px;max-width:20px;cursor:pointer}
+.cm-breakpoints .cm-gutterElement{display:flex!important;align-items:flex-start;justify-content:center;min-width:20px;padding:0!important;cursor:pointer;background:transparent!important}
+.cm-breakpoint-hit{display:flex;align-items:center;justify-content:center;width:20px;height:1lh;min-height:16px}
+.cm-breakpoint-dot{display:block;width:10px;height:10px;border:1.5px solid var(--woody-breakpoint-color,#f0707c);border-radius:50%;background:var(--woody-breakpoint-color,#f0707c);box-sizing:border-box}
+.cm-breakpoint-hit[data-state="pending"] .cm-breakpoint-dot{background:transparent}
+.cm-breakpoint-hit[data-state="ghost"] .cm-breakpoint-dot{opacity:0;background:currentColor;border-color:currentColor;color:var(--woody-breakpoint-preview,#9da5b4)}
+.cm-breakpoints .cm-gutterElement:hover .cm-breakpoint-hit[data-state="ghost"] .cm-breakpoint-dot{opacity:.38}
+.cm-lineNumbers .cm-gutterElement{cursor:default}
+.cm-foldGutter .cm-gutterElement{padding:0!important;display:flex!important;align-items:flex-start;justify-content:center;min-width:16px;cursor:pointer}
+.ei-fold-marker{display:flex;align-items:center;justify-content:center;width:16px;height:1lh;min-height:16px;color:inherit}.ei-fold-icon{display:block;width:12px;height:12px;flex:none}
+.cm-editor .cm-foldGutter .ei-fold-marker{padding:0}
+.cm-editor .cm-foldPlaceholder.ei-fold-placeholder{display:inline-flex;align-items:center;justify-content:center;width:20px;height:16px;padding:0;vertical-align:middle;border:0;border-radius:3px;background:var(--woody-fold-background,#7f848e20);color:inherit;cursor:pointer}.ei-fold-placeholder svg{width:14px;height:14px}.ei-fold-placeholder:focus-visible{outline:1px solid currentColor;outline-offset:1px}
+.ei-completion-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;margin-right:5px;color:var(--woody-completion-color,#a9b6ca);vertical-align:middle}.ei-completion-icon svg{width:14px;height:14px;flex:none}
+.ei-diagnostic-message{display:flex;align-items:flex-start;gap:7px}.ei-diagnostic-message>svg{width:14px;height:14px;flex:none;margin-top:2px}.ei-diagnostic-message>span{min-width:0;white-space:pre-wrap}
+${lintMarkers}
 `;
   document.head.appendChild(style);
 }
@@ -137,7 +155,7 @@ function appendInline(parent: HTMLElement, source: string, options: HoverOptions
 const codeTokens = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:static|const|let|var|func|function|return|class|struct|enum|interface|public|private|protected|async|await|def|import|from|if|else|for|while|new|throw|throws|try|catch|switch|case|break|continue|typedef|using|namespace|template|virtual|override|final|void|int|float|double|char|bool|boolean|string|number|String|Int|UInt|Double|Float|Bool|size_t|true|false|null|nullptr|nil|None|Self|self)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*(?=\s*\()/g;
 
 function appendCode(parent: HTMLElement, code: string, language: string) {
-  const box = document.createElement("div"); box.className = "woody-hover-code";
+  const box = document.createElement("div"); box.className = "woody-hover-code"; box.dataset.language = language;
   if (language) { const label = document.createElement("span"); label.className = "woody-hover-language"; label.textContent = language; box.append(label); }
   const pre = document.createElement("pre"), content = document.createElement("code");
   pre.append(content); box.append(pre); parent.append(box);
@@ -193,6 +211,94 @@ function appendMarkdown(parent: HTMLElement, value: string, options: HoverOption
   }
 }
 
+type FunctionSignature = {box: HTMLElement; name: string; parameters: string[]; returns: string};
+const compactDeclaration = (value: string) => value.trim().replace(/\s+/g, " ").replace(/\s*([*&,:<>()[\]])\s*/g, "$1");
+
+function signatureParameters(source: string): string[] {
+  const values: string[] = []; let start = 0, nesting = 0, quote = "";
+  for (let i = 0; i <= source.length; i++) {
+    const char = source[i];
+    if (quote) { if (char === "\\") i++; else if (char === quote) quote = ""; continue; }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char && "(<[{".includes(char)) nesting++;
+    else if (char && ")>]}".includes(char)) nesting--;
+    if (i === source.length || char === "," && nesting === 0) {
+      const value = source.slice(start, i).replace(/\s*=[\s\S]*$/, "").trim();
+      if (value && value !== "void") values.push(compactDeclaration(value)); start = i + 1;
+    }
+  }
+  return values;
+}
+
+/** Recognize declarations, never ordinary call examples such as `answer = add(...)`. */
+function readFunctionSignature(box: HTMLElement): FunctionSignature | null {
+  const language = box.dataset.language || "";
+  if (!/^(c|cc|cpp|c\+\+|objc|swift|go|python|py|javascript|js|typescript|ts|tsx|jsx|java|rust|rs)?$/i.test(language)) return null;
+  const source = (box.querySelector("pre code")?.textContent || "").trim().replace(/^(?:\s*\/\/[^\n]*\n)+/, "").trim().replace(/;$/, "");
+  if (!source || source.length > 8192) return null;
+  const call = /([A-Za-z_$~][\w$~]*(?:::[A-Za-z_$~][\w$~]*)*)\s*\(/g;
+  for (const match of source.matchAll(call)) {
+    const prefix = source.slice(0, match.index).trim();
+    if (!prefix || /[=;{}]/.test(prefix) || /\b(?:return|if|while|for|switch|throw|new)\b/.test(prefix)) continue;
+    const open = match.index! + match[0].lastIndexOf("(");
+    let depth = 1, close = open + 1, quote = "";
+    for (; close < source.length; close++) {
+      const char = source[close];
+      if (quote) { if (char === "\\") close++; else if (char === quote) quote = ""; continue; }
+      if (char === '"' || char === "'") quote = char;
+      else if (char === "(") depth++;
+      else if (char === ")" && --depth === 0) break;
+    }
+    if (depth !== 0) continue;
+    const suffix = source.slice(close + 1).trim();
+    if (/[{};]/.test(suffix)) continue;
+    const beforeType = prefix.replace(/\b(?:static|inline|extern|virtual|constexpr|consteval|friend|public|private|protected|async|func|function|fn|def|unsafe|pub)\b/g, "").trim();
+    const afterType = /^(?:->|:)\s*(.+)/.exec(suffix)?.[1] || (/\bfunc\b/.test(prefix) ? suffix : "");
+    return {box, name: match[1].split("::").pop()!, parameters: signatureParameters(source.slice(open + 1, close)), returns: compactDeclaration(afterType || beforeType)};
+  }
+  return null;
+}
+
+/** Remove only compiler metadata whose content is already present in a real signature. */
+function compactFunctionHover(root: HTMLElement) {
+  const signatures = [...root.querySelectorAll<HTMLElement>(".woody-hover-code")].map(readFunctionSignature).filter((value): value is FunctionSignature => !!value);
+  if (!signatures.length) return;
+  const seen = new Set<string>(), unique: FunctionSignature[] = [];
+  for (const signature of signatures) {
+    const key = signature.box.querySelector("pre code")!.textContent!.trim();
+    if (seen.has(key)) { signature.box.remove(); continue; }
+    seen.add(key); unique.push(signature); signature.box.classList.add("woody-hover-signature");
+  }
+  const repeatedParameters = (list: Element | null) => {
+    if (!list || !["UL", "OL"].includes(list.tagName)) return false;
+    const values = [...list.children].map(item => {
+      const codes = item.querySelectorAll("code");
+      return codes.length === 1 && item.textContent?.trim() === codes[0].textContent?.trim() ? compactDeclaration(codes[0].textContent || "") : null;
+    });
+    return values.length > 0 && values.every(Boolean) && unique.some(signature => values.length === signature.parameters.length && values.every((value, index) => value === signature.parameters[index]));
+  };
+  for (const heading of root.querySelectorAll("h4,h5,h6")) {
+    const match = /^(?:function|method|constructor)\s+([\w$~:]+)$/i.exec(heading.textContent?.trim() || "");
+    if (match && unique.some(signature => signature.name === match[1].split("::").pop())) heading.remove();
+  }
+  for (const block of root.querySelectorAll("p,h4,h5,h6")) {
+    const text = (block.textContent || "").replace(/\s+/g, " ").trim(), next = block.nextElementSibling;
+    if (/^Parameters:?$/i.test(text) && repeatedParameters(next)) { next!.remove(); block.remove(); continue; }
+    const returns = /^(?:→|->)\s*(.+?)(\s+Parameters:)?$/i.exec(text);
+    if (!returns || block.querySelectorAll("code").length !== 1 || !unique.some(signature => signature.returns === compactDeclaration(returns[1]))) continue;
+    if (!returns[2]) block.remove();
+    else if (repeatedParameters(next)) { next!.remove(); block.remove(); }
+    else block.textContent = "Parameters:";
+  }
+  // A single declaration leads its documentation. Distinct overload blocks retain their order.
+  if (unique.length === 1) root.querySelector(".woody-hover-section")?.prepend(unique[0].box);
+  for (const section of root.querySelectorAll(".woody-hover-section")) {
+    for (const rule of section.querySelectorAll("hr")) if (!rule.previousElementSibling || !rule.nextElementSibling || rule.previousElementSibling.tagName === "HR" || rule.nextElementSibling.tagName === "HR") rule.remove();
+    if (!section.children.length && !section.textContent?.trim()) section.remove();
+  }
+  root.dataset.signatureCount = String(unique.length);
+}
+
 /** Handles LSP MarkupContent, MarkedString and arrays without injecting server HTML. */
 export function renderHoverContents(contents: unknown, options: HoverOptions = {}): HTMLElement {
   installEditorInteractionStyles();
@@ -211,6 +317,7 @@ export function renderHoverContents(contents: unknown, options: HoverOptions = {
     root.append(section);
     if (remaining <= 0) { truncated = true; break; }
   }
+  compactFunctionHover(root);
   if (truncated) { const note = document.createElement("p"); note.className = "woody-hover-truncated"; note.textContent = "Documentation truncated"; root.append(note); }
   return root;
 }
@@ -228,7 +335,7 @@ class EmptyBreakpointMarker extends GutterMarker {
 }
 function markerDOM(line: number, state: string, message?: string) {
   const node = document.createElement("span"); node.className = "cm-breakpoint-hit"; node.dataset.state = state; node.dataset.breakpointLine = String(line);
-  const label = state === "ghost" ? `Add breakpoint at line ${line}` : state === "pending" ? `Unverified breakpoint at line ${line}` : `Remove breakpoint at line ${line}`;
+  const label = state === "ghost" ? `Add breakpoint at line ${line}` : state === "pending" ? `Unverified breakpoint at line ${line}. Click to remove.` : state === "verified" ? `Verified breakpoint at line ${line}. Click to remove.` : `Breakpoint at line ${line}. Click to remove.`;
   node.title = message ? `${label}\n${message}` : label;
   node.setAttribute("aria-label", label); node.setAttribute("role", "button");
   if (line === 0) node.setAttribute("aria-hidden", "true");

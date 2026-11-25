@@ -7,6 +7,7 @@ Woody includes the following third-party components. Their notices are copied to
 |---|---|---|
 | CodeMirror 6, Lezer and browser support modules | Pinned in `Editor/bun.lock` | MIT; https://codemirror.net/ |
 | xterm.js and Fit addon | Pinned in `Editor/bun.lock` | MIT; https://github.com/xtermjs/xterm.js |
+| Solar Linear icons by 480 Design / Damir Tuarshe | 42 SVG subset, revision `44017167688b49109d88ae6a98979b23d8950db0` | CC BY 4.0; https://github.com/480-Design/Solar-Icon-Set |
 | QuickJS | 2026-06-04 | MIT; https://bellard.org/quickjs/ |
 | One Dark Pro theme | Tokens and source attribution in `Extensions/woody.theme` | MIT; https://github.com/Binaryify/OneDark-Pro |
 | Native TypeScript | 7.0.2 | Apache-2.0; https://github.com/microsoft/typescript-go |
@@ -16,5 +17,10 @@ and standard library in `Contents/Resources/Tools/typescript`. The native Go
 executables include the Go runtime; its BSD notice is included in `Licenses`.
 External language servers, compilers, debuggers and ESP-IDF remain separately
 installed tools and retain their own licenses.
+
+Solar's original SVGs, per-icon source URLs and SHA-256 hashes are preserved in
+`Vendor/Solar`. Embedded icons replace fixed black paint with `currentColor`;
+their geometry is unchanged. The full CC BY 4.0 license and attribution are
+included in the app's `Licenses/Solar.txt` and `Licenses/Solar-Attribution.md`.
 
 This file does not assign an open-source license to Woody's own source code.

@@ -2,6 +2,14 @@
 
 2026-11-25. The requested outcome is an actual runnable macOS editor. The runnable App and required development verification are delivered. The old design-only commit is not completion evidence. Hardware certification and the full long-duration performance matrix remain explicitly unclaimed.
 
+## Solar and visual refinement — 2026-11-26
+
+- Replaced custom UI, terminal, folding, completion and diagnostic glyphs with a pinned subset of 42 original Solar Linear SVGs. Attribution and CC BY 4.0 are shipped in the App. Source SVG hashes and upstream geometry were verified; no full icon library is loaded at runtime.
+- Restored readable 14px UI text / 13px secondary text, 18px toolbar and 22px activity icons. Flat files omit the redundant breadcrumb row, nested files show only parent folders, inactive debug mode omits empty stack/variables instructions, and the panel keeps relevant tabs with all views reachable from its menu.
+- Breakpoints use centered 10px circles with soft ghost / hollow pending / solid stored and verified states. The line-number hover box is removed. Hover removes compiler metadata duplicated by the signature while preserving substantive documentation, parameter explanations and different overloads.
+- Added the original human cowboy toy app icon from built-in imagegen, with source/prompt in `Assets/AppIcon/`; `.icns` exports 16px through 1024px representations. Native startup explicitly applies the new icon to the running Dock item.
+- Strict TypeScript, Release build and the visible-window full App smoke passed: `/tmp/woody-app-smoke.F2VUZ8/report.json`. Hover placement and topmost visibility are now verified with real rAF; the sample contains one code block, no duplicate headings, and is 40px tall. The 19-check real WK component probe also passed, including preserved useful docs/overloads and Solar lint gutters. Small result: [solar-refinement.json](results/solar-refinement.json). The earlier locked Hover visual gap is resolved; no new frame-budget or physical input/display latency claim is made.
+
 ## Web workbench revision — 2026-11-25
 
 - Replaced the native toolbar, sidebar, document tabs, settings and output chrome with a compact workbench in the existing single WKWebView. Actual layout: 36 px toolbar, 208 px sidebar, 30 px tabs, 22 px breadcrumbs/status; zero HTML native selects. Sidebar and panel resize independently; OS window controls and file dialogs remain native.

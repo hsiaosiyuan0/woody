@@ -1,0 +1,135 @@
+{
+  "date": "2026-11-26",
+  "configuration": "Release",
+  "sourceReport": "/tmp/woody-app-smoke.F2VUZ8/report.json",
+  "functionalChecksPassed": true,
+  "visibleHoverVerified": true,
+  "appBinarySHA256": "dda30e8eea6ebac95519792dc3e64d02b8d05a6ffac402c724a254cf146f2291",
+  "editorJavaScriptSHA256": "d358fee31066c4f9bbc5f2a1956548af6bd823518cd2aea7a46ed6a67fea5145",
+  "editorCSSSHA256": "dee19eaedfdee3d858e0a9b3fc82298c57cc1ef4b45a36f7f493e0a4c74e2f7a",
+  "appIconSHA256": "222eb4067c86d3e2c5b0f924bff6bd66681556cc3585c83df74a438ccca2b02b",
+  "iconSourceSHA256": "ee1f9e9929dc6e39a5be35769aadc0ebd42d71781d7d25e678098bdd29695146",
+  "design": {
+    "uiBodyPx": 14,
+    "secondaryTextPx": 13,
+    "toolbarIconPx": 18,
+    "activityIconPx": 22,
+    "breakpointDotPx": 10,
+    "flatFileBreadcrumb": "hidden",
+    "inactiveDebugSections": "empty stack/variables omitted",
+    "panelNavigation": "only relevant tabs; all views available from Panel Views menu",
+    "appIcon": "original human cowboy toy, built-in imagegen; prompt in Assets/AppIcon/README.md"
+  },
+  "solar": {
+    "family": "Solar Linear",
+    "officialRepository": "https://github.com/480-Design/Solar-Icon-Set",
+    "commit": "44017167688b49109d88ae6a98979b23d8950db0",
+    "svgCount": 42,
+    "license": "CC-BY-4.0",
+    "attribution": "Vendor/Solar/ATTRIBUTION.md",
+    "appNoticesBundled": true
+  },
+  "checks": {
+    "nativeUnicodeInput": true,
+    "undo": true,
+    "splitSharedHistory": true,
+    "nativeContextClipboard": {
+      "copy": true,
+      "paste": true,
+      "pasteUndoSingleEdit": true,
+      "preservedSelection": true,
+      "restoration": "restored-all-items-and-types",
+      "restorePolicy": "Only while NSPasteboard changeCount is still owned by this test"
+    },
+    "gutterAndLineNumberNativeBreakpoints": true,
+    "breakpointInsertUndoMapping": true,
+    "interactiveTerminalPTY": true,
+    "terminalCtrlCRecovery": true,
+    "outputChannelIsolation": true,
+    "normalWorkspaceHidesSerial": true,
+    "nativeF5AndDOMBreakpoint": true,
+    "appDebugAction": true,
+    "appDebugEvaluation": "42",
+    "appDebugStepLine": 5,
+    "actualBuildDebugShellIsolation": true,
+    "rapidUndoDiagnosticsCleared": true,
+    "finalProblems": [],
+    "workspaceTerminalReset": {
+      "oldShellHistoryCleared": true,
+      "previousSessionsRemoved": true,
+      "staleCallbackRejected": true
+    },
+    "layout": {
+      "breadcrumbHeight": 0,
+      "nativeSelectCount": 0,
+      "sidebarWidth": 208,
+      "statusHeight": 22,
+      "tabsHeight": 30,
+      "toolbarHeight": 36,
+      "visiblePanelTabs": [
+        "Build",
+        "Terminal"
+      ]
+    },
+    "hover": {
+      "height": 40,
+      "width": 243.15625,
+      "headings": 0,
+      "codeBlocks": 1,
+      "inlineCode": 1,
+      "rawMarkdown": false,
+      "visibility": "visible",
+      "onTop": true
+    },
+    "hoverVisualVerification": {
+      "allowOccludedFlag": false,
+      "documentHasFocus": true,
+      "documentVisibility": "visible",
+      "measured": true
+    },
+    "debugWorkbench": {
+      "state": "Paused",
+      "correctExecution": true,
+      "verifiedLine4": true,
+      "markers": [
+        {
+          "line": 4,
+          "state": "verified",
+          "title": "Verified breakpoint at line 4. Click to remove."
+        }
+      ]
+    }
+  },
+  "componentWKChecks": {
+    "breakpointCircle": true,
+    "breakpointMapping": true,
+    "callExamplesPreserved": true,
+    "contextKeyboard": true,
+    "contextSelectionAndCopy": true,
+    "differentInformationPreserved": true,
+    "duplicateSignaturesRemoved": true,
+    "gutterClick": true,
+    "hoverSafe": true,
+    "hoverSemantic": true,
+    "lineNumberClick": true,
+    "markedStrings": true,
+    "nestedParameters": true,
+    "overloadsPreserved": true,
+    "passed": true,
+    "plaintext": true,
+    "readableScrollableHover": true,
+    "solarLintGutters": true,
+    "usefulDocumentationPreserved": true
+  },
+  "componentWKSourceReport": "/tmp/woody-editor-interaction-qa/result.json",
+  "screenshots": {
+    "workbench": "docs/screenshots/woody-workbench.png",
+    "hover": "docs/screenshots/woody-hover.png",
+    "debugger": "docs/screenshots/woody-debug.png"
+  },
+  "limits": [
+    "Design dimensions above are the selected CSS defaults; this is not a full accessibility certification.",
+    "No new performance-budget or physical input-to-display claim is made by this visual refinement.",
+    "The app icon is the last successfully generated cowboy toy image; its macOS sizes are produced by the native icon export script."
+  ]
+}

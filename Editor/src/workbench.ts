@@ -1,5 +1,7 @@
 /// <reference path="./workbench-css.d.ts" />
 import "./workbench.css";
+import {solarIcon, hydrateSolarIcons} from "./icons";
+export {solarIcon as workbenchIcon} from "./icons";
 
 type AnyRecord = Record<string, any>;
 type MenuItem = {label?: string; icon?: string; shortcut?: string; detail?: string; action?: () => void; disabled?: boolean; separator?: boolean; selected?: boolean};
@@ -16,30 +18,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const esc = (value: any) => String(value ?? "").replace(/[&<>"']/g, x => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]!));
 const basename = (path: string) => String(path || "").split("/").filter(Boolean).pop() || "";
 const fmt = (value: any) => typeof value === "string" ? value : JSON.stringify(value ?? "");
-const icons: Record<string,string> = {
- file:'<path d="M9 3H5v18h14V8l-5-5H9Z"/><path d="M14 3v5h5"/>',
- folder:'<path d="M3 6h6l2 2h10v12H3V6Z"/>', search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
- debug:'<path d="M8 9h8v8a4 4 0 0 1-8 0V9Zm2 0V6a2 2 0 0 1 4 0v3M12 10v11M4 10h4m8 0h4M4 16h4m8 0h4M7 4l3 3m7-3-3 3"/>',
- extensions:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
- settings:'<path d="m10 3-1 3-3 1-3 3 2 2-2 2 3 3 3 1 1 3h4l1-3 3-1 3-3-2-2 2-2-3-3-3-1-1-3h-4Z"/><circle cx="12" cy="12" r="3"/>',
- tools:'<path d="m14 6 4 4m-6-6a6 6 0 0 0-7 7L2 18l4 4 7-7a6 6 0 0 0 7-7l-4 4-4-4 4-4a6 6 0 0 0-4 0Z"/>',
- chevron:'<path d="m9 5 7 7-7 7"/>', down:'<path d="m6 9 6 6 6-6"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
- play:'<path d="m8 4 12 8-12 8V4Z"/>', pause:'<path d="M8 5v14M16 5v14"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="1"/>',
- build:'<path d="m14 3 7 7-3 3-3-3L6 21l-3-3L14 7l-3-3 3-1Z"/>', plus:'<path d="M12 4v16M4 12h16"/>',
- split:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16"/>', refresh:'<path d="M20 10a8 8 0 1 0-1 8M20 4v6h-6"/>',
- more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
- terminal:'<path d="m4 6 6 6-6 6m9 0h7"/>', check:'<path d="m4 12 5 5L20 6"/>', error:'<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/>',
- warning:'<path d="m12 3 10 18H2L12 3Zm0 6v5m0 3v1"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v1"/>',
- copy:'<path d="M8 8H3v13h13v-5M8 3h13v13H8V3Z"/>', trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
- arrowDown:'<path d="M12 3v15m-6-6 6 6 6-6M4 21h16"/>', arrowUp:'<path d="M12 21V6m-6 6 6-6 6 6M4 3h16"/>',
- step:'<path d="M4 5h8a6 6 0 0 1 6 6v7m-5-5 5 5 4-5"/>', command:'<path d="M8 8V5a3 3 0 1 0-3 3h14a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H5a3 3 0 1 0 3 3V8Z"/>',
- keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1M5 13h1m3 0h1m3 0h1m3 0h1M7 16h10"/>',
- serial:'<path d="M8 3v5m8-5v5M5 8h14v6l-4 4v3H9v-3l-4-4V8Z"/>', panel:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 14h18"/>',
- arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>', external:'<path d="M14 3h7v7m0-7-11 11M10 3H3v18h18v-7"/>',
- pin:'<path d="m7 3 10 0-2 7 4 4H5l4-4-2-7Zm5 11v7"/>', dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
-};
-export function workbenchIcon(name: string, className = ""): string { return `<svg class="wb-icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.file}</svg>`; }
-const icon = workbenchIcon;
+const icon = solarIcon;
 function button(label: string, name: string, action: string, extra = "") { return `<button type="button" class="wb-icon-button" data-action="${esc(action)}" title="${esc(label)}" aria-label="${esc(label)}" ${extra}>${icon(name)}</button>`; }
 function changed(key: string, data: any) { const value=JSON.stringify(data);if(rendered.get(key)===value)return false;rendered.set(key,value);return true; }
 function currentSidebar() {return typeof state.sidebar === "object" ? state.sidebar.id || "files" : state.sidebar || "files";}
@@ -56,7 +35,7 @@ function focusContext(target:HTMLElement){if(target.closest("#terminal-host,#ser
 
 export function initWorkbench(options: WorkbenchOptions) {
   emit=options.emit;if(initialized)return;initialized=true;
-  const root=$("workbench");
+  hydrateSolarIcons(document);
   document.addEventListener("click",handleClick);
   document.addEventListener("contextmenu",handleContextMenu);
   document.addEventListener("keydown",handleKeyDown,true);
@@ -101,19 +80,22 @@ function renderToolbar() {
   $("wb-debug-button").innerHTML=`${icon(debugState==="stopped"?"play":debugState==="running"?"pause":"debug")}<span>${debugState==="stopped"?"Continue":debugState==="running"?"Pause":"Debug"}</span>`;$("wb-debug-button").dataset.action=debugState==="running"?"woody.debug.pause":"woody.debug.start";
   $("wb-debug-button").title=debugState==="stopped"?"Continue · F5":debugState==="running"?"Pause Debugging":"Start Debugging · F5";
 }
-function languageSymbol(language: string) {return ({c:"C",cpp:"C++",swift:"S",python:"Py",go:"Go",typescript:"TS",typescriptreact:"TSX",javascript:"JS",javascriptreact:"JSX",plaintext:""} as AnyRecord)[language] ?? "";}
+function fileIcon(language?: string) {return icon(language && language!=="plaintext"?"fileCode":"file");}
 function renderTabs() {
   const documents=state.documents || [];if(!changed("tabs",[documents,state.activeID]))return;
-  const tabs=$("wb-document-tabs");tabs.innerHTML=documents.map((doc:any)=>`<div class="wb-document-tab ${doc.id===state.activeID||doc.active?"is-active":""}" role="tab" aria-selected="${!!(doc.id===state.activeID||doc.active)}" tabindex="0" data-document="${esc(doc.id)}" title="${esc(doc.path||doc.title)}"><span class="wb-file-language">${esc(languageSymbol(doc.language))||icon("file")}</span><span class="wb-tab-label">${esc(doc.title||basename(doc.path))}</span>${doc.readOnly?`<span class="wb-tab-readonly" title="Read-only">R</span>`:""}<button type="button" class="wb-tab-close ${doc.dirty?"is-dirty":""}" data-close-document="${esc(doc.id)}" aria-label="Close ${esc(doc.title)}" title="${doc.dirty?"Unsaved changes · ":""}Close">${doc.dirty?`<span class="wb-dirty-dot"></span>`:icon("close")}</button></div>`).join("");
+  const tabs=$("wb-document-tabs");tabs.innerHTML=documents.map((doc:any)=>`<div class="wb-document-tab ${doc.id===state.activeID||doc.active?"is-active":""}" role="tab" aria-selected="${!!(doc.id===state.activeID||doc.active)}" tabindex="0" data-document="${esc(doc.id)}" title="${esc(doc.path||doc.title)}"><span class="wb-file-language">${fileIcon(doc.language)}</span><span class="wb-tab-label">${esc(doc.title||basename(doc.path))}</span>${doc.readOnly?`<span class="wb-tab-readonly" title="Read-only">Read only</span>`:""}<button type="button" class="wb-tab-close ${doc.dirty?"is-dirty":""}" data-close-document="${esc(doc.id)}" aria-label="Close ${esc(doc.title)}" title="${doc.dirty?"Unsaved changes · ":""}Close">${doc.dirty?`<span class="wb-dirty-dot"></span>${icon("close")}`:icon("close")}</button></div>`).join("");
   tabs.querySelector<HTMLElement>(".is-active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("wb-welcome").hidden=documents.length>0;
 }
 function renderBreadcrumbs() {
-  const doc=activeDocument(),debug=state.debug || {};if(!changed("breadcrumbs",[doc?.id,doc?.path,doc?.title,doc?.large,doc?.readOnly,debug.state]))return;
-  let path=doc?.path || doc?.title || "",root=state.workspace?.path || "";if(root && path.startsWith(root+"/"))path=path.slice(root.length+1);
-  $("wb-breadcrumb-path").innerHTML=doc ? `<span>${esc(state.workspace?.name||basename(root)||basename(doc.path?.split("/").slice(0,-1).join("/")))}</span>${icon("chevron")}<span class="wb-current-file">${esc(path)}</span>`:`<span>Workspace</span>`;
+  const doc=activeDocument(),debug=state.debug || {},root=state.workspace?.path || "";if(!changed("breadcrumbs",[doc?.id,doc?.path,doc?.title,doc?.large,doc?.readOnly,root,debug.state]))return;
+  const path:string=doc?.path || "",relative:string=root&&path.startsWith(root+"/")?path.slice(root.length+1):"";
+  const parents=relative.split("/").slice(0,-1).filter(Boolean);
+  $("wb-breadcrumbs").hidden=!parents.length;
+  $("wb-breadcrumb-path").innerHTML=parents.map(part=>`<span>${esc(part)}</span>`).join(icon("chevron"));
+  $("wb-breadcrumb-path").title=parents.join("/");
   $("wb-debug-controls").hidden=!["running","stopped","starting"].includes(debug.state);
-  $("wb-debug-controls").innerHTML=`${button(debug.state==="stopped"?"Continue · F5":"Pause",debug.state==="stopped"?"play":"pause",debug.state==="stopped"?"woody.debug.start":"woody.debug.pause")}${button("Step Over · F10","step","woody.debug.next",debug.state!=="stopped"?"disabled":"")}${button("Step Into · F11","arrowDown","woody.debug.stepIn",debug.state!=="stopped"?"disabled":"")}${button("Step Out · ⇧F11","arrowUp","woody.debug.stepOut",debug.state!=="stopped"?"disabled":"")}${button("Stop Debugging · ⇧F5","stop","woody.debug.stop")}`;
+  $("wb-debug-controls").innerHTML=`${button("Step Over · F10","step","woody.debug.next",debug.state!=="stopped"?"disabled":"")}${button("Step Into · F11","arrowDown","woody.debug.stepIn",debug.state!=="stopped"?"disabled":"")}${button("Step Out · ⇧F11","arrowUp","woody.debug.stepOut",debug.state!=="stopped"?"disabled":"")}${button("Stop Debugging · ⇧F5","stop","woody.debug.stop")}`;
   const banner=$("wb-range-banner");banner.hidden=!doc?.readOnly&&!doc?.large;banner.innerHTML=doc?.readOnly ? `${icon("info")}<span>Read-only preview · First 4 MiB</span><button data-action="woody.editor.openFull">Open Full File</button>`:`${icon("info")}<span>Large file · Lightweight editing</span>`;
 }
 function renderSidebar() {
@@ -132,7 +114,7 @@ function renderFiles() {
   const root=state.workspace?.path?state.workspace:null;$("wb-tree-root").hidden=!root;$("wb-tree-root").innerHTML=`${icon("down")}<span>${esc(root?.name||basename(root?.path)||"")}</span>`;
   const rows:string[]=[];
   const walk=(files:any[],depth:number)=>{for(const file of files || []){const path=file.path||file.url||"",directory=!!file.directory,expanded=expandedDirectories.has(path)?expandedDirectories.get(path):!!file.expanded;
-    rows.push(`<button type="button" role="treeitem" aria-level="${depth+1}" ${directory?`aria-expanded="${expanded}"`:""} class="wb-tree-row ${activeDocument()?.path===path?"is-active":""}" style="--depth:${depth}" data-file="${esc(path)}" data-directory="${directory}" title="${esc(path)}"><span class="wb-tree-arrow">${directory?icon(expanded?"down":"chevron"):""}</span><span class="wb-tree-file-icon ${directory?"":"wb-file-language"}">${directory?icon("folder"):esc(languageSymbol(file.language||languageForFile(path)))||icon("file")}</span><span class="wb-tree-label">${esc(file.name||basename(path))}</span></button>`);
+    rows.push(`<button type="button" role="treeitem" aria-level="${depth+1}" ${directory?`aria-expanded="${expanded}"`:""} class="wb-tree-row ${activeDocument()?.path===path?"is-active":""}" style="--depth:${depth}" data-file="${esc(path)}" data-directory="${directory}" title="${esc(path)}"><span class="wb-tree-arrow">${directory?icon(expanded?"down":"chevron"):""}</span><span class="wb-tree-file-icon ${directory?"":"wb-file-language"}">${directory?icon("folder"):fileIcon(file.language||languageForFile(path))}</span><span class="wb-tree-label">${esc(file.name||basename(path))}</span></button>`);
     if(directory&&expanded){if(Array.isArray(file.children))walk(file.children,depth+1);else rows.push(`<div class="wb-tree-loading" style="--depth:${depth+1}">Loading…</div>`);}
   }};walk(state.files || [],0);
   $("wb-file-tree").innerHTML=rows.join("") || `<div class="wb-sidebar-empty">${root?"No files in this folder.":"Open a folder to browse files."}${!root?'<button class="wb-text-button" data-action="woody.workspace.open">Open Folder…</button>':""}</div>`;
@@ -150,19 +132,27 @@ function renderDebug() {
   const debug=state.debug || {};if(!changed("debug",[debug,state.launches,state.selectedLaunch,Array.from(expandedVariables)]))return;
   const launches=state.launches || [],selected=launches.find((x:any)=>x.id===state.selectedLaunch);
   $("wb-debug-launch").innerHTML=`<span>${esc(selected?.name||"Automatic Configuration")}</span>${icon("down")}`;
-  $("wb-debug-state").textContent=({inactive:"Ready",starting:"Starting…",running:"Running",stopped:"Paused",terminating:"Stopping…",failed:"Failed"}as AnyRecord)[debug.state]||"Ready";
+  const active=["starting","running","stopped","terminating"].includes(debug.state);
+  $("wb-debug-state").hidden=!active&&debug.state!=="failed";
+  $("wb-debug-state").textContent=({starting:"Starting…",running:"Running",stopped:"Paused",terminating:"Stopping…",failed:"Failed"}as AnyRecord)[debug.state]||"";
+  $("wb-debug-start-row").hidden=active;
   $("wb-debug-start").innerHTML=`${icon(debug.state==="stopped"?"play":"debug")}<span>${debug.state==="stopped"?"Continue":"Start Debugging"}</span>`;
-  $("wb-debug-stop").hidden=["inactive","failed",undefined].includes(debug.state);
   const frames=debug.frames || debug.stackFrames || [];
-  $("wb-debug-frames").innerHTML=frames.map((frame:any)=>`<button class="wb-frame ${debug.selectedFrame===frame.id?"is-active":""}" data-frame="${Number(frame.id)}"><span>${esc(frame.name)}</span><small>${esc(basename(frame.path||""))}${frame.line?`:${frame.line}`:""}</small></button>`).join("") || `<p class="wb-help">${debug.state==="running"?"Pause to inspect the call stack.":"Add a breakpoint, then start debugging."}</p>`;
+  $("wb-debug-frames-heading").hidden=!frames.length;
+  $("wb-debug-frames").hidden=!frames.length;
+  $("wb-debug-frames").innerHTML=frames.map((frame:any)=>`<button class="wb-frame ${debug.selectedFrame===frame.id?"is-active":""}" data-frame="${Number(frame.id)}"><span>${esc(frame.name)}</span><small>${esc(basename(frame.path||""))}${frame.line?`:${frame.line}`:""}</small></button>`).join("");
   const scopes=debug.scopes || [],selectedScope=scopes.find((s:any)=>(s.variablesReference||s.reference)===debug.selectedScope) || scopes.find((s:any)=>!s.expensive) || scopes[0];
   $("wb-debug-scope").hidden=scopes.length<2;$("wb-debug-scope").innerHTML=`<span>${esc(selectedScope?.name||"Locals")}</span>${icon("down")}`;
   const variableRows:string[]=[];
   const variable=(item:any,depth=0)=>{const reference=Number(item.variablesReference||item.reference||0),expanded=expandedVariables.has(reference),children=item.children || debug.variableChildren?.[reference] || debug.children?.[reference];variableRows.push(`<div class="wb-variable" style="--depth:${depth}"><button class="wb-variable-row" ${reference>0?`data-variable="${reference}"`:"disabled"} title="${esc(item.type||item.name)}"><span class="wb-variable-arrow">${reference>0?icon(expanded?"down":"chevron"):""}</span><span class="wb-variable-name">${esc(item.name)}</span><span class="wb-variable-value">${esc(item.value)}</span></button></div>`);if(expanded&&Array.isArray(children))children.forEach((x:any)=>variable(x,depth+1));};
-  (debug.variables || []).forEach((x:any)=>variable(x));$("wb-debug-variables").innerHTML=variableRows.join("") || `<p class="wb-help">Variables appear when paused.</p>`;
+  (debug.variables || []).forEach((x:any)=>variable(x));
+  $("wb-debug-variables-heading").hidden=!variableRows.length;
+  $("wb-debug-variables").hidden=!variableRows.length;
+  $("wb-debug-variables").innerHTML=variableRows.join("");
   const breakpoints:any[]=[];if(Array.isArray(debug.breakpoints))breakpoints.push(...debug.breakpoints);else for(const [path,lines]of Object.entries(debug.breakpoints || {}))for(const line of lines as any[])breakpoints.push(typeof line==="object"?{path,...line}:{path,line});
   $("wb-breakpoint-count").textContent=breakpoints.length?String(breakpoints.length):"";
-  $("wb-debug-breakpoints").innerHTML=breakpoints.map((bp:any)=>`<div class="wb-breakpoint-row">${icon("dot","wb-breakpoint-dot")}<button data-open-path="${esc(bp.path)}" data-line="${Number(bp.line)}">${esc(basename(bp.path))}<span>:${Number(bp.line)}</span></button><button class="wb-icon-button" data-remove-breakpoint="${esc(bp.path)}" data-line="${Number(bp.line)}" title="Remove breakpoint" aria-label="Remove breakpoint">${icon("close")}</button></div>`).join("") || `<p class="wb-help">Click beside a line number to add one.</p>`;
+  $("wb-debug-breakpoints-heading").hidden=!breakpoints.length;
+  $("wb-debug-breakpoints").innerHTML=breakpoints.map((bp:any)=>`<div class="wb-breakpoint-row">${icon("dot","wb-breakpoint-dot")}<button data-open-path="${esc(bp.path)}" data-line="${Number(bp.line)}">${esc(basename(bp.path))}<span>:${Number(bp.line)}</span></button><button class="wb-icon-button" data-remove-breakpoint="${esc(bp.path)}" data-line="${Number(bp.line)}" title="Remove breakpoint" aria-label="Remove breakpoint">${icon("close")}</button></div>`).join("") || `<p class="wb-help wb-debug-empty">No breakpoints.</p>`;
 }
 function renderExtensions(force=false) {
   if(!force&&!changed("extensions",[state.extensions,extensionQuery]))return;
@@ -174,14 +164,24 @@ function renderESP() {
   $("wb-esp-context").innerHTML=`<div class="wb-section-header"><span>${icon("serial")} ESP-IDF</span>${button("Refresh serial ports","refresh","esp.refresh")}</div><button class="wb-field-select" data-menu="sdk" title="${esc(serial.sdk||"Select SDK")}">${icon("folder")}<span>${esc(basename(serial.sdk)||"Select SDK…")}</span>${icon("down")}</button><div class="wb-esp-target"><button class="wb-field-select" data-menu="chip"><span>${esc(serial.chip||"Select chip")}</span>${icon("down")}</button><button class="wb-mini-button" data-action="esp.setTarget">Set</button></div><button class="wb-field-select" data-menu="serial-port"><span>${esc(basename(serial.selectedDevice)||"Select serial port")}</span>${icon("down")}</button><label class="wb-compact-label">OpenOCD board<input class="wb-text-input" data-board-input value="${esc(serial.board||"")}" placeholder="board/esp32s3-builtin.cfg"></label><div class="wb-button-row"><button class="wb-button" data-action="woody.esp.flash">${icon("arrowDown")}Flash</button><button class="wb-button" data-action="woody.esp.monitor">${icon("serial")}Monitor</button></div>`;
   $("wb-esp-context").querySelector<HTMLInputElement>("[data-board-input]")?.addEventListener("change",e=>emit("setBoard",{value:(e.target as HTMLInputElement).value}));
 }
-function panelTabs() {const tabs=["Problems","Build","Debug Console","Terminal"];if(state.serial?.enabled)tabs.push("Serial");const extra=(state.panel?.channels || []).filter((x:string)=>!tabs.includes(x)&&x!=="Serial");if(extra.length)tabs.push("Output");return tabs;}
+const standardPanels=["Problems","Build","Debug Console","Terminal","Serial"];
+function panelTabs() {
+  const active=currentTab(),tabs:string[]=[];
+  if((state.problems||[]).length||active==="Problems")tabs.push("Problems");
+  if((state.tasks||[]).length||state.taskRunning||outputs.get("Build")||active==="Build")tabs.push("Build");
+  if(["starting","running","stopped","terminating","failed"].includes(state.debug?.state)||outputs.get("Debug Console")||active==="Debug Console")tabs.push("Debug Console");
+  tabs.push("Terminal");
+  if(state.serial?.enabled)tabs.push("Serial");
+  if(!standardPanels.includes(active))tabs.push("Output");
+  return tabs;
+}
 function renderPanel() {
   const panel=state.panel || {},visible=!!panel.visible,tab=currentTab();$("wb-bottom-panel").hidden=!visible;$("wb-panel-resizer").hidden=!visible;
   const isSerial=tab==="Serial"&&!!state.serial?.enabled,isTerminal=tab==="Terminal",isProblems=tab==="Problems";
   $("wb-terminal-container").hidden=!isTerminal;$("wb-serial-container").hidden=!isSerial;$("wb-problems-container").hidden=!isProblems;$("wb-output-container").hidden=isTerminal||isSerial||isProblems;
   $("wb-evaluate-form").hidden=tab!=="Debug Console";$("wb-clear-output").hidden=isTerminal||isSerial||isProblems;$("wb-new-terminal").hidden=!isTerminal;
   const tabs=panelTabs(),standard=tabs.includes(tab),selected=standard?tab:"Output";
-  if(changed("panel-tabs",[tabs,selected,(state.problems||[]).length]))$("wb-panel-tabs").innerHTML=tabs.map(name=>`<button class="wb-panel-tab ${name===selected?"is-active":""}" role="tab" aria-selected="${name===selected}" data-panel-tab="${esc(name)}" ${name==="Serial"?'title="ESP-IDF serial monitor · device connection required"':""}>${esc(name==="Serial"?"Serial Monitor":name)}${name==="Problems"&&(state.problems||[]).length?`<span class="wb-count">${state.problems.length}</span>`:""}</button>`).join("");
+  if(changed("panel-tabs",[tabs,selected,(state.problems||[]).length]))$("wb-panel-tabs").innerHTML=tabs.map(name=>`<button class="wb-panel-tab ${name===selected?"is-active":""}" role="tab" aria-selected="${name===selected}" data-panel-tab="${esc(name)}" title="${name==="Serial"?"ESP-IDF serial monitor · device connection required":esc(name)}" aria-label="${esc(name)}">${esc(name==="Debug Console"?"Debug":name)}${name==="Problems"&&(state.problems||[]).length?`<span class="wb-count">${state.problems.length}</span>`:""}</button>`).join("");
   const channelButton=$("wb-output-channel");channelButton.hidden=selected!=="Output";channelButton.innerHTML=`<span>${esc(tab==="Output"?"Choose output channel":tab)}</span>${icon("down")}`;
   if(isProblems)renderProblems();else if(!isTerminal&&!isSerial)paintOutput();
   $("wb-serial-hint").hidden=true; // Terminal module owns the serial connection/empty state.
@@ -197,6 +197,7 @@ export function receiveWorkbenchOutput(message: {channel: string; text?: string;
   let text=typeof message.append==="string" ? previous+message.append : message.append===true ? previous+(message.text||"") : message.reset ? message.text||"" : message.text??previous;
   if(text.length>1024*1024){text="[Earlier output removed from display]\n"+text.slice(-1024*1024);if(/[\uDC00-\uDFFF]/.test(text.charAt(0)))text=text.slice(1);}
   if(text===previous)return;outputs.set(channel,text);outputRevisions.set(channel,(outputRevisions.get(channel)||0)+1);
+  if(initialized&&!!previous!==!!text)renderPanel();
   if(initialized&&state.panel?.visible && currentTab()===channel && !outputPaint)outputPaint=setTimeout(()=>{outputPaint=null;paintOutput();},34);
 }
 function paintOutput() {
@@ -257,6 +258,11 @@ function openNamedMenu(anchor: HTMLElement, name: string) {
   else if(name==="launch")showMenu(anchor,[{label:"Automatic Configuration",selected:!state.selectedLaunch,action:()=>emit("selectLaunch",{id:""})},...(state.launches||[]).map((launch:any)=>({label:launch.name,selected:launch.id===state.selectedLaunch,action:()=>emit("selectLaunch",{id:launch.id})})),{separator:true},{label:"Edit launch.json…",action:()=>command("woody.workspace.launch")}]);
   else if(name==="scope")showMenu(anchor,(state.debug?.scopes||[]).map((scope:any)=>({label:scope.name,selected:(scope.variablesReference||scope.reference)===state.debug?.selectedScope,action:()=>emit("selectScope",{reference:scope.variablesReference||scope.reference})})));
   else if(name==="sidebar")showMenu(anchor,[{label:"New File",icon:"file",shortcut:"⌘N",action:()=>command("woody.file.new")},{label:"Open Folder…",icon:"folder",action:()=>command("woody.workspace.open")},{label:"Refresh",icon:"refresh",action:()=>emit("refreshWorkspace",{})},{separator:true},{label:"Hide Sidebar",action:()=>{state.sidebarVisible=false;emit("setSidebar",{id:currentSidebar(),visible:false});renderSidebar();notifyLayout();}}]);
+  else if(name==="panel-views"){
+    const panels=["Problems","Build","Debug Console","Terminal",...(state.serial?.enabled?["Serial"]:[])];
+    const channels=(state.panel?.channels||[]).filter((channel:string)=>!standardPanels.includes(channel));
+    showMenu(anchor,[...panels.map(tab=>({label:tab==="Serial"?"Serial Monitor":tab,icon:tab==="Terminal"?"terminal":tab==="Problems"?"warning":tab==="Build"?"build":tab==="Serial"?"serial":"debug",selected:tab===currentTab(),action:()=>setPanel(tab)})),...(channels.length?[{separator:true}]:[]),...channels.map((channel:string)=>({label:channel,selected:channel===currentTab(),action:()=>setPanel(channel)})),{separator:true},{label:"Reveal Saved Logs",icon:"folder",action:()=>emit("revealLogs",{})}]);
+  }
   else if(name==="output")openOutputMenu(anchor);
   else if(name==="serial-port")showMenu(anchor,[{label:"Choose serial port",selected:!state.serial?.selectedDevice,action:()=>emit("selectDevice",{path:""})},...(state.serial?.ports||[]).map((port:any)=>{const path=typeof port==="string"?port:port.path;return{label:basename(path),detail:path,selected:path===state.serial?.selectedDevice,action:()=>emit("selectDevice",{path})};}),{separator:true},{label:"Refresh Ports",icon:"refresh",action:()=>emit("refreshSerialPorts",{})}]);
   else if(name==="chip")showMenu(anchor,(state.serial?.targets||[]).map((chip:any)=>({label:typeof chip==="string"?chip:chip.id,selected:chip===state.serial?.chip,action:()=>emit("selectChip",{id:typeof chip==="string"?chip:chip.id})})));
@@ -265,7 +271,7 @@ function openNamedMenu(anchor: HTMLElement, name: string) {
   else if(name==="autosave")showMenu(anchor,[{label:"Off",selected:state.settings?.values?.["files.autoSave"]!=="afterDelay",action:()=>emit("setting",{key:"files.autoSave",value:"off"})},{label:"After one second",selected:state.settings?.values?.["files.autoSave"]==="afterDelay",action:()=>emit("setting",{key:"files.autoSave",value:"afterDelay"})}]);
   else if(name==="bindingsScope")showMenu(anchor,[{label:"User",selected:keybindingsScope==="user",action:()=>{keybindingsScope="user";renderModal(true);}},{label:"Workspace",selected:keybindingsScope==="workspace",disabled:!state.workspace,action:()=>{keybindingsScope="workspace";renderModal(true);}}]);
 }
-function openOutputMenu(anchor:HTMLElement) {const channels=(state.panel?.channels||["Extensions","Language Services"]).filter((name:string)=>!["Build","Debug Console","Problems","Terminal","Serial"].includes(name));showMenu(anchor,channels.length?channels.map((channel:string)=>({label:channel,selected:channel===currentTab(),action:()=>setPanel(channel)})):[{label:"No additional output channels",disabled:true}]);}
+function openOutputMenu(anchor:HTMLElement) {const channels=(state.panel?.channels||[]).filter((name:string)=>!standardPanels.includes(name));showMenu(anchor,channels.length?channels.map((channel:string)=>({label:channel,selected:channel===currentTab(),action:()=>setPanel(channel)})):[{label:"No additional output channels",disabled:true}]);}
 function openExtensionMenu(anchor:HTMLElement,id:string) {
   const extension=(state.extensions||[]).find((item:any)=>item.id===id);if(!extension)return;
   const commands=extension.commands || (state.commands||[]).filter((x:any)=>x.id?.startsWith(id+"."));

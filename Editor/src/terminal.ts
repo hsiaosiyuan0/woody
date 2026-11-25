@@ -1,6 +1,7 @@
 /// <reference path="./style-modules.d.ts" />
 import {Terminal, type ITheme} from "@xterm/xterm";
 import {FitAddon} from "@xterm/addon-fit";
+import {solarIcon} from "./icons";
 import "@xterm/xterm/css/xterm.css";
 
 type Emit = (action:string,payload?:any)=>void;
@@ -19,9 +20,9 @@ export function initWebTerminal(callback:Emit){
   if(!document.getElementById("woody-terminal-style")){
     const style=document.createElement("style");style.id="woody-terminal-style";style.textContent=`
       #terminal-host,#serial-terminal-host{position:relative;min-width:0;min-height:0;height:100%;overflow:hidden;background:var(--wb-panel,#21252b)}
-      .wt-toolbar{height:25px;display:flex;align-items:center;gap:3px;padding:0 8px;border-bottom:1px solid var(--wb-border,#303640);font:11px -apple-system,BlinkMacSystemFont,sans-serif;user-select:none;color:var(--wb-muted,#8f98a7)}
-      .wt-tabs{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden;flex:1}.wt-tab,.wt-action{height:21px;border:0;border-radius:3px;background:none;color:inherit;padding:0 7px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;font:inherit}.wt-tab:hover,.wt-action:hover{background:#ffffff0d;color:var(--wb-fg,#abb2bf)}.wt-tab[aria-selected=true]{background:#ffffff11;color:var(--wb-fg,#d1d7e0)}.wt-tab:focus-visible,.wt-action:focus-visible{outline:1px solid #61afef;outline-offset:-1px}.wt-dot{width:5px;height:5px;flex:none;border-radius:50%;background:#59616f}.wt-dot.running{background:#98c379}.wt-dot.starting{background:#e5c07b}.wt-path{max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.wt-surface{position:absolute;inset:26px 0 0;overflow:hidden;padding:4px 8px 2px}.wt-surface[hidden]{display:none!important}.wt-surface .xterm{height:100%}.wt-surface .xterm-viewport{overscroll-behavior:contain}.wt-surface .xterm-screen{outline:none}.wt-empty{position:absolute;inset:28px 12px 8px;display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:flex-start;padding:8px 0;color:var(--wb-muted,#8f98a7);font:12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;pointer-events:none}.wt-empty strong{font-weight:500;color:var(--wb-fg,#abb2bf)}.wt-empty[hidden]{display:none!important}
-      .wt-context{position:fixed;z-index:15000;min-width:182px;padding:4px;background:var(--wb-elevated,#282e39);color:var(--wb-fg,#c5ccd7);border:1px solid var(--wb-border,#424956);border-radius:6px;box-shadow:0 8px 28px #0006;font:12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;user-select:none}.wt-context button{display:flex;justify-content:space-between;align-items:center;gap:24px;width:100%;padding:5px 9px;border:0;border-radius:3px;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}.wt-context button:hover,.wt-context button:focus{background:#61afef25;outline:0}.wt-context button:disabled{opacity:.4;cursor:default}.wt-context kbd{font:10px -apple-system,BlinkMacSystemFont,sans-serif;color:#8f98a7}.wt-context hr{height:1px;border:0;background:#ffffff13;margin:4px 3px}
+      .wt-toolbar{height:28px;display:flex;align-items:center;gap:3px;padding:0 8px;border-bottom:1px solid var(--wb-border,#303640);font:13px -apple-system,BlinkMacSystemFont,sans-serif;user-select:none;color:var(--wb-muted,#8f98a7)}
+      .wt-tabs{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden;flex:1}.wt-tab,.wt-action{height:24px;border:0;border-radius:3px;background:none;color:inherit;padding:0 7px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;font:inherit}.wt-tab{min-width:0;max-width:280px}.wt-tab-label{overflow:hidden;text-overflow:ellipsis}.wt-action{width:28px;justify-content:center;flex:none;padding:0}.wt-action>.wb-icon{width:18px;height:18px;flex-basis:18px}.wt-tab>.wt-session-icon{width:15px;height:15px;flex:0 0 15px;color:var(--wb-muted,#8f98a7)}.wt-session-icon.running{color:var(--wb-success,#98c379)}.wt-session-icon.starting{color:var(--wb-warning,#e5c07b)}.wt-tab:hover,.wt-action:hover{background:#ffffff0d;color:var(--wb-fg,#abb2bf)}.wt-tab[aria-selected=true]{background:#ffffff11;color:var(--wb-fg,#d1d7e0)}.wt-tab:focus-visible,.wt-action:focus-visible{outline:1px solid var(--wb-accent,#61afef);outline-offset:-1px}.wt-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.wt-status:empty{display:none}.wt-surface{position:absolute;inset:29px 0 0;overflow:hidden;padding:4px 8px 2px}.wt-surface[hidden]{display:none!important}.wt-surface .xterm{height:100%}.wt-surface .xterm-viewport{overscroll-behavior:contain}.wt-surface .xterm-screen{outline:none}.wt-empty{position:absolute;inset:31px 12px 8px;display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:flex-start;padding:8px 0;color:var(--wb-muted,#8f98a7);font:13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;pointer-events:none}.wt-empty strong{font-weight:500;color:var(--wb-fg,#abb2bf)}.wt-empty[hidden]{display:none!important}
+      .wt-context{position:fixed;z-index:15000;min-width:204px;padding:4px;background:var(--wb-elevated,#282e39);color:var(--wb-fg,#c5ccd7);border:1px solid var(--wb-border,#424956);border-radius:6px;box-shadow:0 8px 28px #0006;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;user-select:none}.wt-context button{display:flex;justify-content:space-between;align-items:center;gap:24px;width:100%;padding:6px 9px;border:0;border-radius:3px;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}.wt-context-label{display:flex;align-items:center;gap:8px}.wt-context-label>.wb-icon{width:16px;height:16px;flex-basis:16px}.wt-context button:hover,.wt-context button:focus{background:#61afef25;outline:0}.wt-context button:disabled{opacity:.4;cursor:default}.wt-context kbd{font:12px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--wb-muted,#8f98a7)}.wt-context hr{height:1px;border:0;background:#ffffff13;margin:4px 3px}
     `;document.head.append(style);
     document.addEventListener("pointerdown",event=>{if(menu&&!menu.contains(event.target as Node))closeMenu(false);},true);
     document.addEventListener("keydown",event=>{if(menu&&event.key==="Escape"){event.preventDefault();event.stopPropagation();closeMenu(true);}},true);
@@ -47,12 +48,12 @@ function visible(value:Surface){return value.id==="serial"?serialVisible:mainVis
 function button(label:string,title:string,handler:()=>void,className="wt-action"){
   const value=document.createElement("button");value.type="button";value.className=className;value.textContent=label;value.title=title;value.addEventListener("click",handler);return value;
 }
-function iconButton(title:string,path:string,handler:()=>void){const value=button("",title,handler);value.setAttribute("aria-label",title);const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","13");svg.setAttribute("height","13");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.6");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");const line=document.createElementNS(svg.namespaceURI,"path");line.setAttribute("d",path);svg.append(line);value.append(svg);return value;}
+function iconButton(title:string,icon:string,handler:()=>void){const value=button("",title,handler);value.setAttribute("aria-label",title);value.innerHTML=solarIcon(icon);return value;}
 function theme():ITheme{
   const raw=configuration.theme||{},editor=raw.editor||{},ui=raw.ui||{};
   return{background:ui["window.background"]||"#21252b",foreground:editor.foreground||"#abb2bf",cursor:ui.accent||"#61afef",cursorAccent:ui["window.background"]||"#21252b",selectionBackground:editor.selection||"#67769660",black:"#282c34",red:"#e06c75",green:"#98c379",yellow:"#e5c07b",blue:"#61afef",magenta:"#c678dd",cyan:"#56b6c2",white:"#abb2bf",brightBlack:"#5c6370",brightRed:"#e06c75",brightGreen:"#98c379",brightYellow:"#e5c07b",brightBlue:"#61afef",brightMagenta:"#c678dd",brightCyan:"#56b6c2",brightWhite:"#ffffff"};
 }
-function options(){return{fontFamily:configuration.terminalFontFamily||configuration.fontFamily||"SFMono-Regular, Menlo, monospace",fontSize:configuration.terminalFontSize||configuration.fontSize||12,lineHeight:1.15,theme:theme()};}
+function options(){return{fontFamily:configuration.terminalFontFamily||configuration.fontFamily||"SFMono-Regular, Menlo, monospace",fontSize:configuration.terminalFontSize||configuration.fontSize||14,lineHeight:1.15,theme:theme()};}
 function ensureSurface(value:Surface){
   const host=hostFor(value.id);if(!host)return;
   ensureToolbar(host,value.id==="serial");
@@ -79,9 +80,9 @@ function ensureToolbar(host:HTMLElement,serial:boolean){
   if(host.querySelector(".wt-toolbar"))return;
   const toolbar=document.createElement("div");toolbar.className="wt-toolbar";
   const tabs=document.createElement("div");tabs.className="wt-tabs";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label",serial?"Serial terminal":"Terminal sessions");toolbar.append(tabs);
-  const path=document.createElement("span");path.className="wt-path";toolbar.append(path);
-  if(!serial)toolbar.append(iconButton("Restart shell","M3 11a8 8 0 1 0 2.3-5.7L3 8M3 3v5h5",()=>emit("terminal.restart",{session:"shell"})));
-  toolbar.append(iconButton("Clear terminal","M3 6h18M9 6V4h6v2M5 6l1 15h12l1-15M10 10v7M14 10v7",()=>emit("terminal.clear",{session:serial?"serial":activeSession})));
+  const status=document.createElement("span");status.className="wt-status";toolbar.append(status);
+  if(!serial)toolbar.append(iconButton("Restart shell","refresh",()=>emit("terminal.restart",{session:"shell"})));
+  toolbar.append(iconButton("Clear terminal","trash",()=>emit("terminal.clear",{session:serial?"serial":activeSession})));
   host.append(toolbar);
   const empty=document.createElement("div");empty.className="wt-empty";empty.hidden=true;host.append(empty);
 }
@@ -92,9 +93,9 @@ function renderToolbars(){
     ensureToolbar(host,serial);
     const tabs=host.querySelector(".wt-tabs")!;tabs.replaceChildren();
     const ids=serial?["serial"]:["shell",...(["task","run","debug"].filter(id=>surfaces.has(id)))];
-    for(const id of ids){const value=surface(id);const tab=button(value.info.title||id,value.info.title||id,()=>{if(id!=="serial"){activeSession=id;emit("terminal.select",{session:id});setTerminalVisible(true,id);focusTerminal(id);}},"wt-tab");tab.setAttribute("role","tab");tab.setAttribute("aria-selected",String(serial||id===activeSession));const dot=document.createElement("span");dot.className="wt-dot "+(value.info.state||"idle");tab.prepend(dot);tabs.append(tab);}
-    const value=surface(serial?"serial":activeSession),path=host.querySelector<HTMLElement>(".wt-path")!;
-    path.textContent=value.info.state==="exited"?`Exited${value.info.exitCode!=null?" · "+value.info.exitCode:""}`:value.info.cwd?.split("/").filter(Boolean).pop()||"";path.title=[value.info.cwd,value.info.pid?`PID ${value.info.pid}`:""].filter(Boolean).join(" · ");
+    for(const id of ids){const value=surface(id),title=[value.info.title||id,value.info.cwd,value.info.pid?`PID ${value.info.pid}`:"",value.info.state].filter(Boolean).join(" · ");const tab=button("",title,()=>{if(id!=="serial"){activeSession=id;emit("terminal.select",{session:id});setTerminalVisible(true,id);focusTerminal(id);}},"wt-tab");tab.setAttribute("role","tab");tab.setAttribute("aria-selected",String(serial||id===activeSession));tab.innerHTML=solarIcon(({shell:"terminal",task:"build",run:"play",debug:"debug",serial:"serial"} as Record<string,string>)[id]||"terminal","wt-session-icon "+(value.info.state||"idle"));const label=document.createElement("span");label.className="wt-tab-label";label.textContent=value.info.title||id;tab.append(label);tabs.append(tab);}
+    const value=surface(serial?"serial":activeSession),status=host.querySelector<HTMLElement>(".wt-status")!;
+    status.textContent=value.info.state==="exited"?`Exited${value.info.exitCode!=null?" · "+value.info.exitCode:""}`:"";
     const empty=host.querySelector<HTMLElement>(".wt-empty")!;
     const idle=value.info.state==="idle"&&!value.hasOutput;
     empty.hidden=!idle;
@@ -149,13 +150,13 @@ export function terminalSnapshot(){return{activeSession,mainVisible,serialVisibl
 function closeMenu(focus:boolean){menu?.remove();menu=null;if(focus)focusTerminal(menuSession);}
 function showMenu(event:MouseEvent,value:Surface){
   closeMenu(false);menuSession=value.id;const element=document.createElement("div");element.className="wt-context";element.setAttribute("role","menu");menu=element;
-  const item=(label:string,key:string,action:()=>void,disabled=false)=>{const button=document.createElement("button");button.type="button";button.setAttribute("role","menuitem");button.disabled=disabled;const text=document.createElement("span");text.textContent=label;const kbd=document.createElement("kbd");kbd.textContent=key;button.append(text,kbd);button.addEventListener("click",()=>{action();closeMenu(false);focusTerminal(value.id);});element.append(button);};
+  const item=(label:string,icon:string,key:string,action:()=>void,disabled=false)=>{const button=document.createElement("button");button.type="button";button.setAttribute("role","menuitem");button.disabled=disabled;const text=document.createElement("span");text.className="wt-context-label";text.innerHTML=solarIcon(icon);text.append(document.createTextNode(label));const kbd=document.createElement("kbd");kbd.textContent=key;button.append(text,kbd);button.addEventListener("click",()=>{action();closeMenu(false);focusTerminal(value.id);});element.append(button);};
   const selection=value.terminal?.getSelection()||"";
-  item("Copy","⌘C",()=>emit("terminal.copy",{text:selection}),!selection);
-  item("Paste","⌘V",()=>emit("terminal.paste",{session:value.id}));
-  item("Select All","",()=>value.terminal?.selectAll());element.append(document.createElement("hr"));
-  item("Clear Terminal","",()=>emit("terminal.clear",{session:value.id}));
-  if(value.id==="shell")item("Restart Shell","",()=>emit("terminal.restart",{session:"shell"}));
+  item("Copy","copy","⌘C",()=>emit("terminal.copy",{text:selection}),!selection);
+  item("Paste","paste","⌘V",()=>emit("terminal.paste",{session:value.id}));
+  item("Select All","selectAll","",()=>value.terminal?.selectAll());element.append(document.createElement("hr"));
+  item("Clear Terminal","trash","",()=>emit("terminal.clear",{session:value.id}));
+  if(value.id==="shell")item("Restart Shell","refresh","",()=>emit("terminal.restart",{session:"shell"}));
   element.addEventListener("keydown",key=>{if(!["ArrowDown","ArrowUp"].includes(key.key))return;key.preventDefault();const buttons=[...element.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];const index=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[(index+(key.key==="ArrowDown"?1:buttons.length-1))%buttons.length]?.focus();});
   document.body.append(element);const rect=element.getBoundingClientRect();element.style.left=`${Math.max(4,Math.min(event.clientX,innerWidth-rect.width-4))}px`;element.style.top=`${Math.max(4,Math.min(event.clientY,innerHeight-rect.height-4))}px`;element.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
 }
