@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256"
+     role="img" aria-labelledby="logo-title logo-desc">
+  <title id="logo-title">Woody</title>
+  <desc id="logo-desc">A forward-leaning ice-blue mark divided by one stepped diagonal cut on graphite.</desc>
+  <defs>
+    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="80" y1="55" x2="178" y2="205">
+      <stop stop-color="#C6F2FF"/>
+      <stop offset=".56" stop-color="#95D8FC"/>
+      <stop offset="1" stop-color="#68AAF0"/>
+    </linearGradient>
+  </defs>
+  <rect id="tile" width="256" height="256" fill="#10151D"/>
+  <path id="mark" transform="matrix(1 0 -.68 1 87.04 0)" fill="url(#ice)" d="
+    M59 158 V71 C59 63.5 63.3 59 71 59 H135
+    Q137 59 137 61 V111 Q137 113 135 113 H106.5
+    Q105 113 105 114.5 V158 Q105 160 103 160 H61 Q59 160 59 158 Z
+
+    M197 98 V185 C197 192.5 192.7 197 185 197 H121
+    Q119 197 119 195 V145 Q119 143 121 143 H149.5
+    Q151 143 151 141.5 V98 Q151 96 153 96 H195 Q197 96 197 98 Z"/>
+</svg>
