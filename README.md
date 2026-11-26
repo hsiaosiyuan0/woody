@@ -10,7 +10,7 @@ open dist/Woody.app
 
 ![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
 
-应用图标是一条蓝色带子折成的 W。[图标预览与矢量源稿](Assets/AppIcon/README.md)。界面使用的 Solar 图标见[版本与署名](Vendor/Solar/ATTRIBUTION.md)。
+应用图标取自木材的年轮，右下方的切口嵌入一枚朱红色文本光标。[图标预览与矢量源稿](Assets/AppIcon/README.md)。界面使用的 Solar 图标见[版本与署名](Vendor/Solar/ATTRIBUTION.md)。
 
 ## 使用
 

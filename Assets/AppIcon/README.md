@@ -1,9 +1,9 @@
 # Woody app icon
 
-<img src="woody.png" width="128" height="128" alt="A folded blue W on a white rounded square"/>
+<img src="woody.png" width="128" height="128" alt="Wood growth rings with a vermilion text cursor in the cut"/>
 
-A blue ribbon forms Woody’s initial. The darker return face separates the two folds. The brighter right end rises above the left.
+Two uneven growth rings trace the end grain of a piece of wood, a play on the name Woody. A square cut opens the outer ring at the lower right and holds the editor’s text cursor.
 
-[woody.svg](woody.svg) is the editable master for the app. [woody.png](woody.png) is its 1024-pixel macOS export. Run `swift scripts/create-icon.swift .build/tools/Woody.icns` from the project root to build the icon set. The exporter applies the white tile’s corner mask and transparent outer margin at each size.
+The [vector master](woody.svg) has separate elements for the deep green tile (`#173A34`), pale wood (`#F3D9A8`) and vermilion cursor (`#FF7555`). The grain is cut out of the wood shape, so the background shows through.
 
-The reference was the user’s screenshot of the VS Code icon. The [initial sketch](concepts/folded-w/imagegen.png) was created with built-in imagegen using the [design prompt](concepts/folded-w/prompt.txt). The production SVG defines the outline, folds and spacing.
+The [1024-pixel PNG](woody.png) includes the native macOS mask. Run `swift scripts/create-icon.swift .build/tools/Woody.icns` from the project root to export all icon sizes.
