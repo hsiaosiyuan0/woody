@@ -2,6 +2,11 @@
 
 2026-11-25. The requested outcome is an actual runnable macOS editor. The runnable App and required development verification are delivered. The old design-only commit is not completion evidence. Hardware certification and the full long-duration performance matrix remain explicitly unclaimed.
 
+## 2D cartoon app icon — 2026-11-26
+
+- Replaced the material-rendered cowboy icon with the requested matte 2D cartoon illustration. The selected imagegen source and final prompt are in `Assets/AppIcon/`; the native exporter supplies consistent rounded corners and transparent margins at all macOS icon sizes.
+- Only the image source, icon exporter and related documentation changed. The App resources were updated and locally re-signed; the UI and runtime implementation remain as verified by the Solar refinement App report below.
+
 ## Solar and visual refinement — 2026-11-26
 
 - Replaced custom UI, terminal, folding, completion and diagnostic glyphs with a pinned subset of 42 original Solar Linear SVGs. Attribution and CC BY 4.0 are shipped in the App. Source SVG hashes and upstream geometry were verified; no full icon library is loaded at runtime.

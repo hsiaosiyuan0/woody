@@ -13,7 +13,11 @@ for points in [16,32,128,256,512] {
         let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:pixels,pixelsHigh:pixels,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
         NSGraphicsContext.saveGraphicsState();NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:bitmap)
         NSGraphicsContext.current?.imageInterpolation = .high
-        source.draw(in:NSRect(x:0,y:0,width:pixels,height:pixels),from:.zero,operation:.copy,fraction:1)
+        NSColor.clear.setFill();NSRect(x:0,y:0,width:pixels,height:pixels).fill(using:.copy)
+        let inset=CGFloat(pixels)/16
+        let tile=NSRect(x:inset,y:inset,width:CGFloat(pixels)-inset*2,height:CGFloat(pixels)-inset*2)
+        NSBezierPath(roundedRect:tile,xRadius:tile.width*0.22,yRadius:tile.height*0.22).addClip()
+        source.draw(in:tile,from:.zero,operation:.copy,fraction:1)
         NSGraphicsContext.restoreGraphicsState()
         let name="icon_\(points)x\(points)"+(scale==2 ? "@2x":"")+".png"
         try bitmap.representation(using:.png,properties:[:])!.write(to:iconset.appendingPathComponent(name))
