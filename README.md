@@ -10,7 +10,7 @@ open dist/Woody.app
 
 ![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
 
-应用图标将红围巾系在牛仔帽上，以浅蓝底、暖棕帽型和柔和的 2D 卡通线条组成；源图及 imagegen 提示词见 [AppIcon](Assets/AppIcon/README.md)。Solar 的固定版本、原始 SVG 与 CC BY 4.0 署名见 [图标来源](Vendor/Solar/ATTRIBUTION.md)。
+应用图标由系红围巾的牛仔帽与套索组成，使用浅蓝底、暖棕帽型和柔和的 2D 卡通线条；源图及 imagegen 提示词见 [AppIcon](Assets/AppIcon/README.md)。Solar 的固定版本、原始 SVG 与 CC BY 4.0 署名见 [图标来源](Vendor/Solar/ATTRIBUTION.md)。
 
 ## 使用
 
