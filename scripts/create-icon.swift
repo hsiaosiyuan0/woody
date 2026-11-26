@@ -1,9 +1,15 @@
 import AppKit
 import Foundation
 
-guard CommandLine.arguments.count>1 else {fputs("usage: create-icon.swift output.icns [source.png]\n",stderr);exit(64)}
+guard CommandLine.arguments.count > 1 else {
+    fputs("usage: create-icon.swift output.icns [source-image]\n", stderr)
+    exit(64)
+}
 let destination=URL(fileURLWithPath:CommandLine.arguments[1])
-let sourceURL=CommandLine.arguments.count>2 ? URL(fileURLWithPath:CommandLine.arguments[2]):URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Assets/AppIcon/woody-cowboy.png")
+let projectRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let sourceURL = CommandLine.arguments.count > 2
+    ? URL(fileURLWithPath: CommandLine.arguments[2])
+    : projectRoot.appendingPathComponent("Assets/AppIcon/woody.svg")
 guard let source=NSImage(contentsOf:sourceURL) else {fputs("Could not load the app icon at \(sourceURL.path)\n",stderr);exit(66)}
 let iconset=destination.deletingLastPathComponent().appendingPathComponent("Woody.iconset")
 try FileManager.default.createDirectory(at:iconset,withIntermediateDirectories:true)
