@@ -1,35 +1,37 @@
 # Woody
 
-> 不需要什么 IDE 了，大家可以做自己喜欢的编辑器
+**English** · [简体中文](README.zh-CN.md)
 
-你每天打开的 IDE 里，有多少功能是自己真用得上的？Woody 是一个可以按自己习惯改的 macOS 代码编辑器。它为 C、C++、Swift、Go、Python 和 TypeScript 接好了语言服务，也带了构建、断点调试和交互终端。哪天缺个功能，把需求和仓库里的插件示例一起交给你常用的 LLM，让它给你的 Woody 加上。
+> Build the editor you want, one feature at a time.
 
-![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
+Woody is a macOS code editor for C, C++, Swift, Go, Python, and TypeScript. It comes with a terminal, build tasks, and a debugger. Want a command for the edits you repeat every day, or a way to run your own toolchain? Give your LLM a plugin from this repo as a starting point and describe what you'd like to add.
 
-## 给自己的 Woody 加个功能
+![The Woody debugger on macOS](docs/screenshots/woody-debug.png)
 
-比如，你常把几行开发笔记整理成待办清单。可以在这个仓库里给 LLM 这样一个需求。
+## Add a command of your own
 
-> 参照 `Extensions/woody.quickjs-tools`，帮我写一个 Woody 插件。在命令面板加一条「转成待办清单」，把选中的每个非空行变成 Markdown 待办项。保留原来的缩进，按一次 ⌘Z 能还原整段选区。
+Suppose you often turn a few lines of development notes into a checklist. Open the Woody repository in your coding assistant and try this prompt.
 
-把生成的插件目录装到 **Settings → Extensions**，选中几行文字，按 `⌘⇧P` 就能找到那条命令。写编辑命令可以从 QuickJS 示例开始，习惯 Go 的人也可以用 Go SDK。要接入自己的编译器或调试器，仓库里有一个完整示例。[QuickJS 编辑插件](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [构建与调试插件示例](SDK/Examples/native-provider/README.md)
+> Use `Extensions/woody.quickjs-tools` as a starting point for a Woody plugin. Add a “Turn into checklist” command to the command palette. Turn each nonempty line in the selection into a Markdown task, keeping its indentation. One press of ⌘Z should undo the whole edit.
 
-## 使用
+Install the generated plugin folder from **Settings → Extensions**. Select a few lines in the editor and press `⌘⇧P` to run your command. The QuickJS sample is a good starting point for editing commands. You can also write plugins in Go, or follow the build and debug example to connect your own compiler and debugger. [QuickJS editing plugin](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [Build and debug plugin](SDK/Examples/native-provider/README.md)
 
-`⌘⇧O` 打开工程目录，`⌘O` 打开文件，`⌘P` 快速打开，`⌘⇧P` 显示命令面板。编辑支持双栏、共享撤销、查找替换、折叠和增量保存。`⌘B` 构建，`F5` 启动或继续调试；点击代码左侧 gutter 设置断点，调试侧栏显示调用栈、作用域和变量。
+## Using Woody
 
-- **语言服务**：C / C++ 使用 clangd，Swift 使用 SourceKit-LSP，Python 使用 pylsp，Go 使用 gopls，TypeScript 使用随包配送的原生 TypeScript 7.0.2。在 Settings → Tools 查看状态、安装支持的工具或指定路径。Swift、clangd 和 LLDB 跟随所选 Xcode 工具链；大型 SDK 按需使用本机安装。
-- **构建与调试**：识别 CMake、SwiftPM、Go、Python、TypeScript 和单文件工程。自定义任务放在 `.woody/tasks.json`，调试配置放在 `.woody/launch.json`。主机原生程序使用 LLDB-DAP，Python 使用 debugpy，Go 使用 Delve。编译任务与调试适配器通过本次运行的产物关联。
-- **终端与输出**：Terminal 使用 xterm.js 连接真实登录 zsh，支持输入、粘贴、Ctrl-C、窗口缩放和重启。交互任务、运行目标、调试目标与 shell 分会话；Build 和 Debug Console 分别显示构建日志与调试器消息。编辑器、文件树、标签页和终端均有右键菜单，语言 hover 渲染 Markdown 与代码签名。
-- **ESP-IDF**：探测本机 SDK，也可在 ESP-IDF → Select SDK 指定。侧栏 ESP-IDF 区选择芯片、串口和 OpenOCD board；提供配置、menuconfig、构建、烧录、串口监视和 GDB/OpenOCD 调试。Serial Monitor 仅在 ESP 工程显示，专用于串口设备。烧录需连接设备，硬件断点需 JTAG。Xtensa 与 RISC-V 路径由 SDK 工具链解析。
-- **主题与快捷键**：`⌘,` 打开 Settings。Appearance 可导入或编辑主题 JSON；Keybindings 可编辑用户 / 工作区绑定、查看来源和冲突后 Apply。优先级为用户 → 工作区 → 插件 → 默认，支持 `when` 和双键 chord。
-- 在 **Settings → Extensions** 安装、启用、禁用和卸载扩展，或运行扩展命令。内置 QuickJS 插件提供文件头、选区转换，Go 插件提供时间戳、文档统计，主题包不启动执行进程。新增编译 / 调试语言可参考已跑通的 [独立 provider 示例](SDK/Examples/native-provider/README.md)。可参考 [Go SDK](SDK/Go/README.md)、[QuickJS helper](Runtimes/QuickJSHost/README.md) 和 [示例扩展](Extensions)。
+Press `⌘⇧O` to open a project folder, `⌘O` to open a file, `⌘P` for Quick Open, or `⌘⇧P` for the command palette. The editor supports split panes with shared undo history, find and replace, code folding, and incremental saves. Press `⌘B` to build or `F5` to start or continue debugging. Click beside a line number to set a breakpoint. When execution pauses, the debug sidebar shows the call stack, scopes, and variables.
 
-设置保存在 `~/Library/Application Support/Woody/User`，工作区覆盖在 `.woody/workspace.json`。Python 调试器与语言工具使用受管目录，不执行全局 pip 安装。TypeScript 关闭自动 npm 类型获取；项目已有的 `node_modules/@types` 仍可读取。
+- **Language support** comes from clangd for C and C++, SourceKit-LSP for Swift, pylsp for Python, and gopls for Go. The app bundles native TypeScript 7.0.2. Open **Settings → Tools** to check availability, install supported tools, or set an executable path. Woody uses the selected Xcode toolchain for Swift, clangd, and LLDB and finds larger SDKs in your local installation.
+- **Build tasks** recognize CMake, SwiftPM, Go, Python, TypeScript, and single-file projects. Define tasks in `.woody/tasks.json` and launch configurations in `.woody/launch.json`. The debugger can launch the executable produced by a build task. Native debugging uses LLDB-DAP, Python uses debugpy, and Go uses Delve. TypeScript support covers editing and builds.
+- **The terminal** connects xterm.js to a zsh login shell and supports input, paste, Ctrl-C, resize, and restart. Interactive tasks, programs, debug targets, and the shell have separate sessions. **Build** shows build logs and **Debug Console** shows debugger messages. The editor, file tree, tabs, and terminal have context menus. Hover cards render Markdown and code signatures.
+- **ESP-IDF projects** can use an SDK that Woody detects locally or one you choose in **ESP-IDF → Select SDK**. Select a chip, serial port, and OpenOCD board in the sidebar to configure, build, flash, monitor, or debug a project. The integration supports menuconfig and GDB/OpenOCD. The serial monitor appears in ESP projects. Flashing requires a connected device, and hardware breakpoints require JTAG. The SDK toolchain supplies the Xtensa and RISC-V tool paths.
+- **Themes and shortcuts** live in Settings (`⌘,`). In **Appearance**, import or edit a JSON theme. In **Keybindings**, edit a binding, inspect its source and conflicts, then apply your changes. User bindings take precedence, followed by workspace bindings, plugin bindings, and defaults. Shortcuts can use `when` conditions and two-stroke sequences.
+- **Plugins** can be installed, enabled, disabled, or uninstalled in **Settings → Extensions**, where you can also run their commands. The bundled QuickJS plugin adds file headers and transforms selections. The Go plugin inserts timestamps and reports document statistics. Theme packs are declarative. [Bundled extensions](Extensions) · [QuickJS host](Runtimes/QuickJSHost/README.md)
 
-## 从源码构建
+User settings live in `~/Library/Application Support/Woody/User`. Workspace overrides go in `.woody/workspace.json`. Woody installs Python tools and the Python debugger in a managed directory. TypeScript reads existing types from `node_modules/@types` with automatic npm type acquisition disabled.
 
-在 macOS 14 或更高版本上，准备好带 Swift 6 的 Xcode、Go、Bun 和 Python 3。QuickJS 源码随仓库提供。首次构建会安装编辑器依赖，并在本机缺少原生 TypeScript 工具时下载它。
+## Build from source
+
+On macOS 14 or later, install Xcode with Swift 6, Go, Bun, and Python 3. The repository includes the QuickJS source. The first build installs the editor dependencies and downloads the native TypeScript tools if needed.
 
 ```sh
 git clone https://github.com/hsiaosiyuan0/woody.git
@@ -38,40 +40,40 @@ scripts/build-app.sh release
 open dist/Woody.app
 ```
 
-开发构建可用 `scripts/build-app.sh debug`。打包脚本会编译 Go 扩展、QuickJS C helper、PTY exec helper 和 Go DAP/MI 适配器，收集资源与第三方声明，并对 `.app` 做本地签名。当前架构的 Go 插件二进制由脚本生成，不提交 Git。
+For a development build, use `scripts/build-app.sh debug`. The script builds the Go plugin for your architecture, the QuickJS and PTY helpers, and the Go DAP/MI adapter. It bundles the resources and license notices, then signs the app locally.
 
-## 已执行的验证
+## Verification
 
-运行记录及限制见 [交付与验收](docs/07-delivery-plan.md) 和 [实现状态](planning/implementation-status.md)。最新 [Solar 与界面精简验收](planning/results/solar-refinement.json) 已在可见窗口通过 Hover 定位、绘制和完整 App 交互回归；示例提示仅显示一份签名，正文与不同 overload 保留。此前 [Web 工作区验收](planning/results/web-workbench.json) 覆盖真实右键剪贴板、zsh 交互、输出隔离、鼠标断点 / F5 / LLDB 及工作区清理。已有真实工具链证据还包括六种语言的补全、定义、hover、格式化、重命名及诊断；Python / Go 调试；ESP-IDF Xtensa 构建以及 ESP32 QEMU 的 GDB 断点、变量和单步。
+The recorded checks cover completion, go-to-definition, hover, formatting, rename, and diagnostics across all six languages. They also cover Python and Go debugging, an ESP-IDF build for Xtensa, and breakpoints, variable inspection, and stepping on an ESP32 in QEMU. The UI checks exercise clipboard commands, terminal input, output isolation, breakpoint clicks, F5, and LLDB. The hover checks cover placement and drawing, including displaying a signature once while preserving the documentation and distinct overloads. [Test plan and results (Chinese)](docs/07-delivery-plan.md) · [Implementation status](planning/implementation-status.md) · [UI checks](planning/results/solar-refinement.json) · [Workbench checks](planning/results/web-workbench.json)
 
 ```sh
-scripts/run-app-smoke.sh                   # 打包 App：编辑、主题、快捷键、插件、构建、LLDB
-Fixtures/run-interactive-terminal-smoke.sh # 真实 zsh：Unicode、输入、resize、Ctrl-C、清理
-Fixtures/run-build-debug-smoke.sh --matrix # C / C++ / SwiftPM 的真实构建调试
-Fixtures/run-language-debug-smoke.sh       # 需要已安装 debugpy / Delve
-Runtimes/QuickJSHost/smoke.sh               # 真实 QuickJS / Go runtime 与生命周期
-scripts/run-app-benchmark.sh              # Release footprint 与编辑测量；每次使用新输出目录
+scripts/run-app-smoke.sh                   # Packaged app, editing, plugins, build, and LLDB
+Fixtures/run-interactive-terminal-smoke.sh # Login zsh, Unicode, resize, Ctrl-C, and cleanup
+Fixtures/run-build-debug-smoke.sh --matrix # C, C++, and SwiftPM build and debug sessions
+Fixtures/run-language-debug-smoke.sh       # Requires debugpy and Delve
+Runtimes/QuickJSHost/smoke.sh              # QuickJS and Go plugin lifecycles
+scripts/run-app-benchmark.sh               # Release footprint and editing measurements
 ```
 
-默认 App smoke 需要解锁并显示桌面，包含悬浮卡片实际定位、置顶与绘制检查。锁屏时可显式使用 `scripts/run-app-smoke.sh --allow-occluded` 继续功能检查；报告会将 Hover 视觉检查记为未测，不生成可见绘制或帧耗时结论。
+The default app smoke test needs an unlocked, visible desktop to check hover placement, stacking, and drawing. On a locked desktop, use `scripts/run-app-smoke.sh --allow-occluded` for functional checks. The report marks the visual checks as untested. Performance reports distinguish the host, WebKit, and tool processes, and measure edit CPU time separately from the delay to the next animation frame. WebKit pauses animation frames on a locked screen. Each benchmark uses a fresh output directory, and the recorded timing baseline applies to the binary measured.
 
-性能报告区分宿主、WebKit 和工具成本，区分同步编辑 CPU 时间与下一帧代理。锁屏时 WebKit 暂停动画帧，报告会保留缺口，不生成虚假的时延。本轮未重测帧耗时，先前基线绑定其原始二进制。用户已确认先前交付版实际 Rime 输入、候选和一次撤销正常；本轮 App 另行通过原生 Unicode 输入和撤销。物理 ESP32 烧录 / JTAG、RISC-V 工具链与物理按键到显示验收仍有环境限制，详见验收记录。TypeScript 首版提供编辑和构建，不包含浏览器 / Node 调试器。
+Rime text input, candidate selection, and single-step undo were checked manually on an earlier build. The app checks also cover native Unicode input and undo. Physical ESP32 flashing and JTAG, builds with the RISC-V toolchain, and end-to-end keystroke-to-display latency still need verification.
 
-## 实现入口
+## Codebase
 
-Woody 使用 AppKit 承载 WKWebView，在本地运行 CodeMirror 6。工作台使用 Solar 图标，文件树与标签页使用 VSCode Icons，默认主题是 One Dark Pro。Go 和 QuickJS 插件在独立进程运行。应用图标是一只伏在枫木年轮上的栗红色锹甲。[图标源稿](Assets/AppIcon/README.md) · [Solar 署名](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons 署名](Vendor/VSCodeIcons/ATTRIBUTION.md)
+Woody runs CodeMirror 6 locally in a WKWebView hosted by AppKit. The workbench uses Solar icons, the file tree and tabs use VSCode Icons, and the default theme is One Dark Pro. Go and QuickJS plugins run outside the app process. The app icon depicts a chestnut-colored stag beetle on maple growth rings. [App artwork](Assets/AppIcon/README.md) · [Solar credits](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons credits](Vendor/VSCodeIcons/ATTRIBUTION.md)
 
-| 内容 | 位置 |
+| Area | Source |
 |---|---|
-| 窗口、文件与进程宿主、设置、主题、快捷键 | [Sources/WoodyApp](Sources/WoodyApp) |
-| 文档、LSP、任务、调试、扩展管理 | [Sources/WoodyCore](Sources/WoodyCore) |
-| 单 WebView / 双 pane 编辑器 | [Editor/src/editor.ts](Editor/src/editor.ts) |
-| Web 工作区 / 右键与 hover / 终端 | [workbench.ts](Editor/src/workbench.ts)、[editor-interactions.ts](Editor/src/editor-interactions.ts)、[terminal.ts](Editor/src/terminal.ts) |
-| ESP32 DAP ↔ GDB/MI | [Adapters/GDBMI](Adapters/GDBMI) |
-| 协议及配置样例 | [contracts](contracts/README.md)、[Fixtures](Fixtures) |
-| 设计基线与性能候选目标 | [docs](docs/07-delivery-plan.md) |
-| 第三方声明 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Windows, files, processes, settings, themes, and shortcuts | [Sources/WoodyApp](Sources/WoodyApp) |
+| Documents, language services, tasks, debugging, and extensions | [Sources/WoodyCore](Sources/WoodyCore) |
+| Split editor panes in a single WebView | [editor.ts](Editor/src/editor.ts) |
+| Workbench, context menus, hover cards, and terminal | [workbench.ts](Editor/src/workbench.ts) · [editor-interactions.ts](Editor/src/editor-interactions.ts) · [terminal.ts](Editor/src/terminal.ts) |
+| ESP32 DAP to GDB/MI adapter | [Adapters/GDBMI](Adapters/GDBMI) |
+| Protocols, configuration examples, and fixtures | [Contracts (Chinese)](contracts/README.md) · [Fixtures](Fixtures) |
+| Design baseline and performance targets | [Delivery plan (Chinese)](docs/07-delivery-plan.md) |
+| Third-party notices | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
-## 许可
+## License
 
-Woody 的自有代码采用 **PolyForm Noncommercial 1.0.0**。欢迎免费学习、修改，并在非商业用途下分享原版或自己的改版。销售 Woody、将改版打包出售等商业用途需要另行取得授权。分享副本时，请附上许可文本或其链接，并保留版权声明。第三方组件和素材沿用各自的许可证。[Woody 许可证](LICENSE) · [版权与第三方声明](THIRD_PARTY_NOTICES.md)
+Woody's original code is available under **PolyForm Noncommercial 1.0.0**. You can use, modify, and share Woody for noncommercial purposes. Commercial use, including selling Woody or a modified version, requires separate permission. When sharing a copy, include the license text or its URL and keep the required copyright notice. Third-party components and artwork retain their respective licenses. [Woody license](LICENSE) · [Copyright and third-party notices](THIRD_PARTY_NOTICES.md)
