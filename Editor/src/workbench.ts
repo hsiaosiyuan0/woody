@@ -71,7 +71,7 @@ export function updateWorkbench(next: AnyRecord) {
   if(next.panel)state.panel={...(previous.panel || {}),...next.panel};
   if(next.settings)state.settings={...(previous.settings || {}),...next.settings};
   if(next.panel?.outputs)for(const [channel,text] of Object.entries(next.panel.outputs))receiveWorkbenchOutput({channel,text:String(text??"")});
-  applyTheme();renderToolbar();renderTabs();renderBreadcrumbs();renderSidebar();renderPanel();renderStatus();renderPalette();renderModal();renderError();prepareMenuTriggers();
+  applyTheme();renderToolbar();renderTabs();renderWelcome();renderBreadcrumbs();renderSidebar();renderPanel();renderStatus();renderPalette();renderModal();renderError();prepareMenuTriggers();
 }
 function applyTheme() {
   const theme=state.theme?.raw || state.theme || {},ui=theme.ui || {},editor=theme.editor || {};
@@ -119,7 +119,31 @@ function renderTabs() {
   if (active?.dataset.document !== previousActive && !tabs.classList.contains("is-reordering")) {
     active?.scrollIntoView({block:"nearest",inline:"nearest"});
   }
-  $("wb-welcome").hidden=documents.length>0;
+}
+function renderWelcome() {
+  const welcome = $("wb-welcome");
+  welcome.hidden = !!state.documents?.length;
+  const hasWorkspace = !!state.workspace?.path;
+  if (welcome.hidden || !changed("welcome", hasWorkspace)) return;
+
+  const primary = hasWorkspace
+    ? {id:"woody.files.quickOpen", label:"Quick Open…", icon:"search", shortcut:"⌘ P", keys:"Meta+P"}
+    : {id:"woody.workspace.open", label:"Open Folder…", icon:"folder", shortcut:"⇧ ⌘ O", keys:"Meta+Shift+O"};
+  const actions = [
+    primary,
+    {id:"woody.file.open", label:"Open File…", icon:"file", shortcut:"⌘ O", keys:"Meta+O"},
+    {id:"woody.file.new", label:"New File", icon:"plus", shortcut:"⌘ N", keys:"Meta+N"},
+    {id:"woody.commands.showPalette", label:"Command Palette", icon:"command", shortcut:"⇧ ⌘ P", keys:"Meta+Shift+P"}
+  ];
+  welcome.innerHTML = `<section class="wb-welcome-content" aria-labelledby="wb-welcome-title">
+    <div class="wb-welcome-symbol">${icon(hasWorkspace ? "fileCode" : "folder")}</div>
+    <h2 id="wb-welcome-title">${hasWorkspace ? "No file open" : "Start editing"}</h2>
+    <div class="wb-welcome-actions">
+      ${actions.map((action, index) => `<button type="button" class="wb-welcome-action${index === 0 ? " is-primary" : ""}" data-action="${action.id}" aria-keyshortcuts="${action.keys}">
+        ${icon(action.icon)}<span>${action.label}</span><kbd aria-hidden="true">${action.shortcut}</kbd>
+      </button>`).join("")}
+    </div>
+  </section>`;
 }
 function renderBreadcrumbs() {
   const doc=activeDocument(),debug=state.debug || {},root=state.workspace?.path || "";if(!changed("breadcrumbs",[doc?.id,doc?.path,doc?.title,doc?.large,doc?.readOnly,root,debug.state]))return;

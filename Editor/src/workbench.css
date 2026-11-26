@@ -143,15 +143,19 @@ svg.wb-small-icon{width:18px;height:18px;flex-basis:18px}
    their own red markers and click targets. The inset stripe adds no width. */
 #editors .cm-line.execution-line{background:color-mix(in srgb,var(--wb-warning) 14%,transparent)!important;box-shadow:inset 2px 0 var(--wb-warning)}
 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:var(--wb-muted);text-align:center;font-size:13px;line-height:1.9}
-.empty strong{display:block;font-size:23px;font-weight:500;color:var(--wb-text)}
-#wb-welcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--wb-editor);z-index:2}
-.wb-welcome-card{max-width:340px;width:100%;padding:24px}
-.wb-welcome-brand{font-size:25px;font-weight:550;letter-spacing:-.8px;color:var(--wb-text);margin-bottom:6px}
-.wb-welcome-subtitle{font-size:13px;color:var(--wb-muted);margin:0 0 24px}
-.wb-welcome-card>button{display:flex;align-items:center;gap:9px;width:100%;padding:7px 0;color:var(--wb-text);font-size:14px}
-.wb-welcome-card>button .wb-icon{color:var(--wb-muted)}
-.wb-welcome-card>button:hover{color:var(--wb-accent)}
-.wb-welcome-card>button kbd{margin-left:auto;color:var(--wb-muted);font-size:13px}
+#wb-welcome{position:absolute;inset:0;display:flex;padding:24px;overflow:auto;background:var(--wb-editor);z-index:2}
+.wb-welcome-content{width:min(100%,290px);flex:none;margin:auto}
+.wb-welcome-symbol{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 12px;border:1px solid var(--wb-border);border-radius:12px;background:var(--wb-raised);color:var(--wb-muted)}
+.wb-welcome-symbol>.wb-icon{width:27px;height:27px}
+#wb-welcome-title{font-size:19px;font-weight:600;letter-spacing:-.2px;text-align:center;margin:0 0 18px;color:var(--wb-text)}
+.wb-welcome-actions{display:grid;gap:4px}
+.wb-welcome-action{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:36px;padding:0 9px;border:1px solid transparent;border-radius:6px;color:var(--wb-muted)}
+.wb-welcome-action>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-welcome-action kbd{padding:3px 6px;border:1px solid var(--wb-border);border-radius:4px;background:var(--wb-editor);color:var(--wb-muted);font:12px/1.15 -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+.wb-welcome-action:hover,.wb-welcome-action:focus-visible{color:var(--wb-text);background:var(--wb-raised)}
+.wb-welcome-action.is-primary{color:var(--wb-text);font-weight:550;background:color-mix(in srgb,var(--wb-accent) 9%,var(--wb-editor));border-color:color-mix(in srgb,var(--wb-accent) 26%,var(--wb-border))}
+.wb-welcome-action.is-primary>.wb-icon{color:var(--wb-accent)}
+.wb-welcome-action.is-primary:is(:hover,:focus-visible){background:color-mix(in srgb,var(--wb-accent) 16%,var(--wb-editor))}
 #wb-panel-resizer{height:4px;flex:0 0 4px;cursor:row-resize;background:var(--wb-border);position:relative;z-index:21}
 #wb-panel-resizer:hover,#wb-panel-resizer:focus-visible,body[data-resizing=panel] #wb-panel-resizer{background:var(--wb-accent)}
 #wb-bottom-panel{display:flex;flex-direction:column;height:var(--wb-panel-height);flex:0 0 var(--wb-panel-height);max-height:60vh;min-height:110px;background:var(--wb-bg);min-width:0;overflow:hidden}
