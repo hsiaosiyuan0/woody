@@ -10,7 +10,7 @@ open dist/Woody.app
 
 ![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
 
-应用图标采用 2D 卡通牛仔形象，使用清晰轮廓与柔和色块；源图及 imagegen 提示词见 [AppIcon](Assets/AppIcon/README.md)。Solar 的固定版本、原始 SVG 与 CC BY 4.0 署名见 [图标来源](Vendor/Solar/ATTRIBUTION.md)。
+应用图标以牛仔帽和红围巾组合成 2D 标志，使用清晰轮廓与柔和色块；源图及 imagegen 提示词见 [AppIcon](Assets/AppIcon/README.md)。Solar 的固定版本、原始 SVG 与 CC BY 4.0 署名见 [图标来源](Vendor/Solar/ATTRIBUTION.md)。
 
 ## 使用
 
