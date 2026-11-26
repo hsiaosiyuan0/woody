@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-labelledby="title description">
+  <title id="title">Woody Punch</title>
+  <desc id="description">A notched blue punch card shaped like a code prompt. The five rows of large holes read Woody in seven-bit ASCII, left to right with the most significant bit first. Adjacent holes share a short stroke in this small-size drawing.</desc>
+  <rect id="tile" width="256" height="256" fill="#151E2B"/>
+  <g id="card" transform="translate(-4 1)">
+    <path id="stock" fill="#2A4055" d="M55 51 H155 Q159 51 162 54 L229 119 Q236 126 230 133 L162 199 Q158 203 153 203 H36 Q32 203 35 198 L74 132 Q77 127 74 123 L33 70 Q31 67 34 64 L48 54 Q51 51 55 51 Z"/>
+    <g id="data-holes" fill="#ACDAFF">
+      <g data-character="W" transform="translate(63 82)">
+        <circle cx="0" cy="0" r="6.6"/>
+        <circle cx="30" cy="0" r="6.6"/>
+        <rect x="60.4" y="-6.6" width="43.2" height="13.2" rx="6.6"/>
+      </g>
+      <g data-character="o" transform="translate(78 105)">
+        <rect x="-6.6" y="-6.6" width="28.2" height="13.2" rx="6.6"/>
+        <rect x="45.4" y="-6.6" width="58.2" height="13.2" rx="6.6"/>
+      </g>
+      <g data-character="o" transform="translate(93 128)">
+        <rect x="-6.6" y="-6.6" width="28.2" height="13.2" rx="6.6"/>
+        <rect x="45.4" y="-6.6" width="58.2" height="13.2" rx="6.6"/>
+      </g>
+      <g data-character="d" transform="translate(78 151)">
+        <rect x="-6.6" y="-6.6" width="28.2" height="13.2" rx="6.6"/>
+        <circle cx="67" cy="0" r="6.6"/>
+      </g>
+      <g data-character="y" transform="translate(63 174)">
+        <rect x="-6.6" y="-6.6" width="43.2" height="13.2" rx="6.6"/>
+        <circle cx="52" cy="0" r="6.6"/>
+        <circle cx="97" cy="0" r="6.6"/>
+      </g>
+    </g>
+    <path id="read-edge" fill="none" stroke="#88C6F8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M157 55 L224 123 Q228 127 224 131 L157 199"/>
+  </g>
+</svg>
