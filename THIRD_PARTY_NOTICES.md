@@ -28,4 +28,11 @@ VSCode Icons artwork is bundled as original SVG files. The theme associations,
 source revision, and attribution are documented in `Vendor/VSCodeIcons`. The
 app includes the two license texts and `Licenses/VSCodeIcons-Attribution.md`.
 
-This file does not assign an open-source license to Woody's own source code.
+## Woody
+
+Required Notice: Copyright 2026 hsiaosiyuan0 (https://github.com/hsiaosiyuan0/woody)
+
+Woody's original code is licensed under the PolyForm Noncommercial License 1.0.0.
+The repository includes the full terms in `LICENSE`. The built application includes
+them in `Contents/Resources/Licenses/Woody.txt`. Third-party components and artwork
+retain their respective licenses.
