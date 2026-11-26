@@ -1,9 +1,25 @@
-# Woody hat and bandana icon
+# Woody hat and scarf icon
 
-The selected source is [woody-cowboy.png](woody-cowboy.png), generated with the built-in imagegen tool on 2026-11-26. A brown cowboy hat supplies the main silhouette; the red bandana overlaps immediately beneath its brim with an offset knot. The two connected shapes make a compact matte 2D emblem.
+The selected source is [woody-cowboy.png](woody-cowboy.png). A warm tan cowboy hat is viewed at a gentle three-quarter angle, with a coral-red neckerchief tied around its crown as the hatband, against a powder-blue background. The finishing pass refines the brim contour, linework, scarf knot and rounded scarf tips while preserving the selected composition.
 
-scripts/create-icon.swift exports standard macOS representations from 16px through 1024px, applying a rounded tile and transparent outer margin. The App bundle uses WoodyCowboy.icns; native startup applies it to the running Dock item.
+The artwork was edited with the built-in imagegen tool on 2026-11-26. The [original concept](concepts/20261126-hat-band/hat-band.png), [polished artwork](concepts/20261126-hat-band/hat-band-polished.png), [original generation prompt](concepts/20261126-hat-band/prompts.json) and [exact finishing prompt](concepts/20261126-hat-band/polish-prompt.json) are preserved.
 
-## Final imagegen prompt
+`scripts/create-icon.swift` exports the standard ten macOS representations from 16px through 1024px, applying a rounded tile and transparent outer margin. The app bundle uses `WoodyCowboy.icns`; native startup applies it to the running Dock item.
 
-> Create ONE polished original macOS app icon using ONLY a cowboy hat and a red neckerchief, arranged as one clear memorable emblem. No person, head, face, animal or body. Strong simple 2D flat cartoon/vector-style illustration with clean warm dark-brown outlines, matte color shapes and only minimal flat cel shadow, no 3D and no glossy materials. Composition: a handsome medium-brown western cowboy hat with a low pinched crown and gently curled brim, tilted just a little for personality, occupies the upper 60 percent. Directly tucked beneath the center of the hat brim is a vivid vermilion-red bandana knot with a broad soft triangular fold and two short elegantly curved tails. The hat and scarf overlap/touch visually and form ONE compact harmonious badge, not two disconnected floating clipart objects. The scarf should feel tied around the negative space immediately under the hat, with ample pale background left as negative space; do NOT add a head-shaped oval or face silhouette. Balance the hat's wide horizontal brim with the scarf's small downward diagonal flow. Use medium chestnut brown, dark cocoa outline, rich red, pale warm cream. Bold graceful shapes readable instantly at 16/32px, expertly balanced at 128px. Center the combined emblem, large but with safe breathing room, on a fully opaque uniform pale cream SQUARE canvas; no inner rounded frame or external transparent margin because the native icon exporter supplies macOS rounded corners. A focused friendly cowboy-themed software brand mark. No letters, no W, no text, no coding brackets, no star, no badge frame, no logos, no scene, no photo, no texture, no watermark, no mockup or variations grid. Exactly one finished app icon.
+## Final imagegen edit prompt
+
+> Use case: precise-object-edit
+> Edit target: the supplied cartoon cowboy hat app icon.
+> Primary request: give this exact approved design a restrained professional finishing pass. Preserve its identity and composition very closely; this is polish, not a redesign.
+>
+> Lock these invariants: the same single three-quarter-view tan cowboy hat, same jaunty tilt and overall silhouette, same red neckerchief wrapping the base of the crown as the hatband, same small knot with two short ends at upper right, same powder-blue square background, same object position, scale and generous margins. Retain the warm, friendly 2D hand-drawn cartoon feeling.
+>
+> Refine only these finishing details:
+> - Smooth the brim's flowing outer contour and its underside join, with deliberate clean rounded transitions.
+> - Make the restrained warm-brown linework more consistent and slightly softer, avoiding coarse outlines or scratch-like marks.
+> - Clarify the small red knot and its two short scarf ends with just the minimum crease shapes; round their tips a little. Keep the bandana integrated with the hat.
+> - Clean all fills and background into smooth matte colors without any paper grain, speckle, mottling or blurry texture. Use a restrained flat cel shadow for depth, without glossy highlights or illumination gradients.
+> - Balance the honey-tan and biscuit hat colors, muted cocoa contour and warm coral-red scarf against the existing airy pale-blue background. Preserve the palette and keep the small red accent clearly readable.
+> - Maintain strong clean shape separation for a 32px Dock icon while keeping the charm of the large illustration.
+>
+> Keep the artwork simple. No face, eyes, head, neck, shirt, star, badge, symbol, letters, border, watermark, extra object, added shadow outside the hat, 3D effect, gloss, oil, bevel or photorealism. Full-bleed opaque square background; native app export will apply rounded corners. Deliver one finished illustration, not a mockup or comparison sheet.
