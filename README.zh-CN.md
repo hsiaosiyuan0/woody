@@ -1,22 +1,63 @@
-# Woody
+<p align="center">
+  <a href="Assets/AppIcon/README.md"><img src="Assets/AppIcon/woody.png" width="128" height="128" alt="Woody 应用图标，一只伏在枫木年轮上的锹甲"></a>
+</p>
 
-[English](README.md) · **简体中文**
+<h1 align="center">Woody</h1>
 
-> 做自己的编辑器，缺什么就加什么。
+<p align="center">
+  <strong>做自己的编辑器，缺什么就加什么。</strong><br>
+  从一款能跑起来的 macOS 编辑器出发，用自己的 LLM 继续改。
+</p>
 
-Woody 是一款 macOS 代码编辑器，支持 C、C++、Swift、Go、Python 和 TypeScript，内置终端、构建任务和断点调试。想把每天重复的几步操作变成一条命令，或接入自己的工具链？把需求和仓库里的插件示例交给你常用的 LLM，就能动手给 Woody 加上这个功能。
+<p align="center">
+  <a href="#woody-的思路">设计思路</a> &nbsp;·&nbsp; <a href="#从源码构建">快速开始</a> &nbsp;·&nbsp; <a href="#给自己的-woody-加个功能">写个插件</a> &nbsp;·&nbsp; <a href="README.md">English</a>
+</p>
 
-![Woody 实际调试窗口](docs/screenshots/woody-debug.png)
+<p align="center">
+  <a href="docs/screenshots/woody-debug.png"><img src="docs/screenshots/woody-debug-detail.png" width="860" alt="Woody 在 C 函数的断点处暂停，侧栏显示调用栈、局部变量和断点"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/woody-debug.png">完整调试窗口</a> &nbsp;·&nbsp; <a href="docs/screenshots/woody-workbench.png">项目文件树</a> &nbsp;·&nbsp; <a href="docs/screenshots/woody-hover.png">符号悬停提示</a>
+</p>
+
+## Woody 的思路
+
+你需要怎样的 IDE，取决于手头的项目。每天重复的编辑操作，可以写成 QuickJS 或 Go 插件。项目有专用的编译器，就把它接进来。有时你想改的，只是一个快捷键或一套配色。Woody 遵循 KISS 原则，让编辑器用起来顺手，把时间留给项目本身。
+
+仓库里的 macOS 版本就是一个可以照着改的例子。CodeMirror 6 负责编辑，原生宿主负责读写文件、运行工具。想让 Woody 跑在另一个平台上，可以先请自己的 LLM 跟一遍「打开文件」的调用，看看哪些编辑逻辑可以复用、哪些系统接口需要适配。[macOS 宿主接口](Sources/WoodyApp/EditorController.swift) · [编辑器实现](Editor/src/editor.ts)
+
+## 从源码构建
+
+在 **macOS 14 或更高版本**上，准备好带 Swift 6 的 Xcode、Go、Bun 和 Python 3。
+
+```sh
+git clone https://github.com/hsiaosiyuan0/woody.git
+cd woody
+scripts/build-app.sh release
+open dist/Woody.app
+```
+
+首次构建会安装编辑器依赖，并按需下载原生 TypeScript。QuickJS 源码随仓库提供。开发构建可将 `release` 换成 `debug`。
 
 ## 给自己的 Woody 加个功能
 
-假设你经常把几行开发笔记整理成待办清单。打开 Woody 的源码仓库，就可以这样跟 LLM 说。
+假设你经常把几行开发笔记整理成待办清单。用喜欢的编程助手打开这个仓库，就可以这样跟 LLM 说。
 
-> 参照 `Extensions/woody.quickjs-tools`，帮我写一个 Woody 插件。在命令面板加一条「转成待办清单」，把选中的每个非空行变成 Markdown 待办项。保留原来的缩进，按一次 ⌘Z 能还原整段选区。
+> 参照 `Extensions/woody.quickjs-tools` 写一个「转成待办清单」命令，把选中的每个非空行变成 Markdown 待办项。保留原有缩进，按一次 ⌘Z 就能撤销整次编辑。
 
-在 **Settings → Extensions** 里选中生成的插件目录并安装。回到编辑器，选中几行文字，按 `⌘⇧P` 就能找到那条命令。写编辑命令可以从 QuickJS 示例开始，习惯 Go 的人也可以用 Go SDK。要接入自己的编译器或调试器，仓库里也有完整示例。[QuickJS 编辑插件](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [构建与调试插件示例](SDK/Examples/native-provider/README.md)
+在 **Settings → Extensions** 安装生成的插件目录，选中几行文字，按 <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd>，运行 **转成待办清单**。如果想用 Go 写插件或接入自己的编译器、调试器，仓库里也有对应的示例。[QuickJS 编辑插件](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [构建与调试插件示例](SDK/Examples/native-provider/README.md)
 
 ## 使用
+
+| 场景 | 在 Woody 里怎么做 |
+| --- | --- |
+| 写代码 | C、C++、Swift、Go、Python 和 TypeScript 都有补全、定义跳转和诊断。按 <kbd>⌘P</kbd> 查找文件，也可以分栏编辑。 |
+| 构建和调试 | 按 <kbd>⌘B</kbd> 构建，点行号旁边设置断点，按 <kbd>F5</kbd> 调试，暂停时查看调用栈和变量。 |
+| 使用终端 | 在交互式 zsh 里运行命令，构建日志和调试器输出各有面板。 |
+| 开发 ESP32 | 在侧栏选择芯片和串口，构建、烧录或监视 ESP-IDF 工程。 |
+
+<details>
+<summary><strong>工具配置与快捷键</strong></summary>
 
 `⌘⇧O` 打开工程目录，`⌘O` 打开文件，`⌘P` 快速打开，`⌘⇧P` 显示命令面板。编辑器支持双栏共享撤销历史、查找替换、代码折叠和增量保存。按 `⌘B` 构建，按 `F5` 启动或继续调试。点行号旁边就能设置断点，程序暂停时可以在侧栏查看调用栈、作用域和变量。
 
@@ -29,20 +70,32 @@ Woody 是一款 macOS 代码编辑器，支持 C、C++、Swift、Go、Python 和
 
 用户设置保存在 `~/Library/Application Support/Woody/User`，工作区设置放在 `.woody/workspace.json`。Python 调试器与语言工具安装在 Woody 管理的目录里。TypeScript 默认关闭 npm 类型自动下载，可以直接读取项目已有的 `node_modules/@types`。
 
-## 从源码构建
+</details>
 
-在 macOS 14 或更高版本上，准备好带 Swift 6 的 Xcode、Go、Bun 和 Python 3。QuickJS 源码随仓库提供。首次构建会安装编辑器依赖，并在本机缺少原生 TypeScript 工具时下载它。
+## 开发参考
 
-```sh
-git clone https://github.com/hsiaosiyuan0/woody.git
-cd woody
-scripts/build-app.sh release
-open dist/Woody.app
-```
+<details>
+<summary><strong>源码结构与实现入口</strong></summary>
+
+Woody 使用 AppKit 承载 WKWebView，在本地运行 CodeMirror 6。工作台使用 Solar 图标，文件树与标签页使用 VSCode Icons，默认主题是 One Dark Pro。Go 和 QuickJS 插件在应用主进程之外运行。应用图标是一只伏在枫木年轮上的栗红色锹甲。[图标源稿](Assets/AppIcon/README.md) · [Solar 署名](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons 署名](Vendor/VSCodeIcons/ATTRIBUTION.md)
+
+| 内容 | 位置 |
+|---|---|
+| 窗口、文件与进程宿主、设置、主题、快捷键 | [Sources/WoodyApp](Sources/WoodyApp) |
+| 文档、LSP、任务、调试、扩展管理 | [Sources/WoodyCore](Sources/WoodyCore) |
+| 单 WebView / 双 pane 编辑器 | [Editor/src/editor.ts](Editor/src/editor.ts) |
+| Web 工作区 / 右键与 hover / 终端 | [workbench.ts](Editor/src/workbench.ts)、[editor-interactions.ts](Editor/src/editor-interactions.ts)、[terminal.ts](Editor/src/terminal.ts) |
+| ESP32 DAP ↔ GDB/MI | [Adapters/GDBMI](Adapters/GDBMI) |
+| 协议及配置样例 | [contracts](contracts/README.md)、[Fixtures](Fixtures) |
+| 设计基线与性能候选目标 | [docs](docs/07-delivery-plan.md) |
+| 第三方声明 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 开发构建可用 `scripts/build-app.sh debug`。打包脚本会编译 Go 扩展、QuickJS C helper、PTY exec helper 和 Go DAP/MI 适配器，收集资源与第三方声明，并对 `.app` 做本地签名。当前架构的 Go 插件二进制由脚本生成，不提交 Git。
 
-## 已执行的验证
+</details>
+
+<details>
+<summary><strong>验证命令、结果与待测项</strong></summary>
 
 已有验证覆盖六种语言的补全、跳转定义、悬停提示、格式化、重命名和诊断，也覆盖 Python 和 Go 调试、ESP-IDF 的 Xtensa 构建，以及在 QEMU 模拟的 ESP32 上设置 GDB 断点、查看变量和单步执行。界面测试覆盖右键剪贴板、终端输入、输出隔离、鼠标设置断点、F5 与 LLDB。悬停卡片检查覆盖定位、绘制和签名去重，也检查了文档正文和不同重载的显示。[交付与验收](docs/07-delivery-plan.md) · [实现状态](planning/implementation-status.md) · [界面验收](planning/results/solar-refinement.json) · [工作区验收](planning/results/web-workbench.json)
 
@@ -59,20 +112,7 @@ scripts/run-app-benchmark.sh               # 测量 Release 构建的内存占�
 
 先前版本已人工验证 Rime 中文输入、候选选择和一次撤销。App 测试另有原生 Unicode 输入和撤销检查。实体 ESP32 的烧录与 JTAG 调试、RISC-V 工具链构建，以及从物理按键到屏幕显示的端到端延迟仍待验证。
 
-## 实现入口
-
-Woody 使用 AppKit 承载 WKWebView，在本地运行 CodeMirror 6。工作台使用 Solar 图标，文件树与标签页使用 VSCode Icons，默认主题是 One Dark Pro。Go 和 QuickJS 插件在应用主进程之外运行。应用图标是一只伏在枫木年轮上的栗红色锹甲。[图标源稿](Assets/AppIcon/README.md) · [Solar 署名](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons 署名](Vendor/VSCodeIcons/ATTRIBUTION.md)
-
-| 内容 | 位置 |
-|---|---|
-| 窗口、文件与进程宿主、设置、主题、快捷键 | [Sources/WoodyApp](Sources/WoodyApp) |
-| 文档、LSP、任务、调试、扩展管理 | [Sources/WoodyCore](Sources/WoodyCore) |
-| 单 WebView / 双 pane 编辑器 | [Editor/src/editor.ts](Editor/src/editor.ts) |
-| Web 工作区 / 右键与 hover / 终端 | [workbench.ts](Editor/src/workbench.ts)、[editor-interactions.ts](Editor/src/editor-interactions.ts)、[terminal.ts](Editor/src/terminal.ts) |
-| ESP32 DAP ↔ GDB/MI | [Adapters/GDBMI](Adapters/GDBMI) |
-| 协议及配置样例 | [contracts](contracts/README.md)、[Fixtures](Fixtures) |
-| 设计基线与性能候选目标 | [docs](docs/07-delivery-plan.md) |
-| 第三方声明 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+</details>
 
 ## 许可
 

@@ -1,22 +1,63 @@
-# Woody
+<p align="center">
+  <a href="Assets/AppIcon/README.md"><img src="Assets/AppIcon/woody.png" width="128" height="128" alt="Woody app icon, a stag beetle resting on maple growth rings"></a>
+</p>
 
-**English** · [简体中文](README.zh-CN.md)
+<h1 align="center">Woody</h1>
 
-> Build the editor you want, one feature at a time.
+<p align="center">
+  <strong>Build the editor you want, one feature at a time.</strong><br>
+  A working macOS editor you can adapt with your own LLM.
+</p>
 
-Woody is a macOS code editor for C, C++, Swift, Go, Python, and TypeScript. It comes with a terminal, build tasks, and a debugger. Want a command for the edits you repeat every day, or a way to run your own toolchain? Give your LLM a plugin from this repo as a starting point and describe what you'd like to add.
+<p align="center">
+  <a href="#why-woody">The idea</a> &nbsp;·&nbsp; <a href="#build-from-source">Quick start</a> &nbsp;·&nbsp; <a href="#add-a-command-of-your-own">Write a plugin</a> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-![The Woody debugger on macOS](docs/screenshots/woody-debug.png)
+<p align="center">
+  <a href="docs/screenshots/woody-debug.png"><img src="docs/screenshots/woody-debug-detail.png" width="860" alt="Woody paused in a C function, with the call stack, local variables, and active breakpoint visible"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/woody-debug.png">Full debugger view</a> &nbsp;·&nbsp; <a href="docs/screenshots/woody-workbench.png">Project explorer</a> &nbsp;·&nbsp; <a href="docs/screenshots/woody-hover.png">Symbol hover</a>
+</p>
+
+## Why Woody
+
+What belongs in your IDE depends on the work you do. Turn a repeated edit into a QuickJS or Go plugin, wire in the compiler your project needs, or change a theme or keybinding to suit your habits. That's what we mean by KISS. An editor should save you more time than it takes to learn and configure.
+
+The macOS app here is one working example of that idea. CodeMirror 6 handles editing. The native host opens files and runs tools. To adapt Woody to your platform, ask your own LLM to trace one operation, such as opening a file, from the host into the editor. That gives you a concrete place to start. [macOS host bridge](Sources/WoodyApp/EditorController.swift) · [Editor code](Editor/src/editor.ts)
+
+## Build from source
+
+On **macOS 14 or later**, install Xcode with Swift 6, Go, Bun, and Python 3.
+
+```sh
+git clone https://github.com/hsiaosiyuan0/woody.git
+cd woody
+scripts/build-app.sh release
+open dist/Woody.app
+```
+
+The first build installs editor dependencies and fetches native TypeScript if needed. QuickJS ships in the repository. For a development build, replace `release` with `debug`.
 
 ## Add a command of your own
 
-Suppose you often turn a few lines of development notes into a checklist. Open the Woody repository in your coding assistant and try this prompt.
+Suppose you keep turning development notes into checklists. Open this repository in your coding assistant and give it a task.
 
-> Use `Extensions/woody.quickjs-tools` as a starting point for a Woody plugin. Add a “Turn into checklist” command to the command palette. Turn each nonempty line in the selection into a Markdown task, keeping its indentation. One press of ⌘Z should undo the whole edit.
+> Use `Extensions/woody.quickjs-tools` as a starting point. Add a “Turn into checklist” command that turns each nonempty line in the selection into a Markdown task. Preserve indentation and make the whole edit undoable with one press of ⌘Z.
 
-Install the generated plugin folder from **Settings → Extensions**. Select a few lines in the editor and press `⌘⇧P` to run your command. The QuickJS sample is a good starting point for editing commands. You can also write plugins in Go, or follow the build and debug example to connect your own compiler and debugger. [QuickJS editing plugin](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [Build and debug plugin](SDK/Examples/native-provider/README.md)
+Install the plugin folder in **Settings → Extensions**. Select a few lines, press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd>, and run **Turn into checklist**. For a different kind of extension, start with the Go SDK or the compiler and debugger example. [QuickJS editing plugin](Extensions/woody.quickjs-tools) · [Go SDK](SDK/Go/README.md) · [Build and debug plugin](SDK/Examples/native-provider/README.md)
 
 ## Using Woody
+
+| Workflow | In the workbench |
+| --- | --- |
+| Edit | Use completion, definitions, and diagnostics in C, C++, Swift, Go, Python, and TypeScript. Find files with <kbd>⌘P</kbd> or edit in split panes. |
+| Build and debug | Press <kbd>⌘B</kbd> to build. Click beside a line number to set a breakpoint, then press <kbd>F5</kbd> to inspect the stack and variables. |
+| Use a terminal | Run an interactive zsh session alongside build logs and debugger output. |
+| Work with ESP32 | Select a chip and serial port, then build, flash, or monitor an ESP-IDF project from the sidebar. |
+
+<details>
+<summary><strong>Tools, configuration, and shortcuts</strong></summary>
 
 Press `⌘⇧O` to open a project folder, `⌘O` to open a file, `⌘P` for Quick Open, or `⌘⇧P` for the command palette. The editor supports split panes with shared undo history, find and replace, code folding, and incremental saves. Press `⌘B` to build or `F5` to start or continue debugging. Click beside a line number to set a breakpoint. When execution pauses, the debug sidebar shows the call stack, scopes, and variables.
 
@@ -29,20 +70,32 @@ Press `⌘⇧O` to open a project folder, `⌘O` to open a file, `⌘P` for Quic
 
 User settings live in `~/Library/Application Support/Woody/User`. Workspace overrides go in `.woody/workspace.json`. Woody installs Python tools and the Python debugger in a managed directory. TypeScript reads existing types from `node_modules/@types` with automatic npm type acquisition disabled.
 
-## Build from source
+</details>
 
-On macOS 14 or later, install Xcode with Swift 6, Go, Bun, and Python 3. The repository includes the QuickJS source. The first build installs the editor dependencies and downloads the native TypeScript tools if needed.
+## Developer reference
 
-```sh
-git clone https://github.com/hsiaosiyuan0/woody.git
-cd woody
-scripts/build-app.sh release
-open dist/Woody.app
-```
+<details>
+<summary><strong>Source map and architecture</strong></summary>
+
+Woody runs CodeMirror 6 locally in a WKWebView hosted by AppKit. The workbench uses Solar icons, the file tree and tabs use VSCode Icons, and the default theme is One Dark Pro. Go and QuickJS plugins run outside the app process. The app icon depicts a chestnut-colored stag beetle on maple growth rings. [App artwork](Assets/AppIcon/README.md) · [Solar credits](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons credits](Vendor/VSCodeIcons/ATTRIBUTION.md)
+
+| Area | Source |
+|---|---|
+| Windows, files, processes, settings, themes, and shortcuts | [Sources/WoodyApp](Sources/WoodyApp) |
+| Documents, language services, tasks, debugging, and extensions | [Sources/WoodyCore](Sources/WoodyCore) |
+| Split editor panes in a single WebView | [editor.ts](Editor/src/editor.ts) |
+| Workbench, context menus, hover cards, and terminal | [workbench.ts](Editor/src/workbench.ts) · [editor-interactions.ts](Editor/src/editor-interactions.ts) · [terminal.ts](Editor/src/terminal.ts) |
+| ESP32 DAP to GDB/MI adapter | [Adapters/GDBMI](Adapters/GDBMI) |
+| Protocols, configuration examples, and fixtures | [Contracts (Chinese)](contracts/README.md) · [Fixtures](Fixtures) |
+| Design baseline and performance targets | [Delivery plan (Chinese)](docs/07-delivery-plan.md) |
+| Third-party notices | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 For a development build, use `scripts/build-app.sh debug`. The script builds the Go plugin for your architecture, the QuickJS and PTY helpers, and the Go DAP/MI adapter. It bundles the resources and license notices, then signs the app locally.
 
-## Verification
+</details>
+
+<details>
+<summary><strong>Test commands, results, and limits</strong></summary>
 
 The recorded checks cover completion, go-to-definition, hover, formatting, rename, and diagnostics across all six languages. They also cover Python and Go debugging, an ESP-IDF build for Xtensa, and breakpoints, variable inspection, and stepping on an ESP32 in QEMU. The UI checks exercise clipboard commands, terminal input, output isolation, breakpoint clicks, F5, and LLDB. The hover checks cover placement and drawing, including displaying a signature once while preserving the documentation and distinct overloads. [Test plan and results (Chinese)](docs/07-delivery-plan.md) · [Implementation status](planning/implementation-status.md) · [UI checks](planning/results/solar-refinement.json) · [Workbench checks](planning/results/web-workbench.json)
 
@@ -59,20 +112,7 @@ The default app smoke test needs an unlocked, visible desktop to check hover pla
 
 Rime text input, candidate selection, and single-step undo were checked manually on an earlier build. The app checks also cover native Unicode input and undo. Physical ESP32 flashing and JTAG, builds with the RISC-V toolchain, and end-to-end keystroke-to-display latency still need verification.
 
-## Codebase
-
-Woody runs CodeMirror 6 locally in a WKWebView hosted by AppKit. The workbench uses Solar icons, the file tree and tabs use VSCode Icons, and the default theme is One Dark Pro. Go and QuickJS plugins run outside the app process. The app icon depicts a chestnut-colored stag beetle on maple growth rings. [App artwork](Assets/AppIcon/README.md) · [Solar credits](Vendor/Solar/ATTRIBUTION.md) · [VSCode Icons credits](Vendor/VSCodeIcons/ATTRIBUTION.md)
-
-| Area | Source |
-|---|---|
-| Windows, files, processes, settings, themes, and shortcuts | [Sources/WoodyApp](Sources/WoodyApp) |
-| Documents, language services, tasks, debugging, and extensions | [Sources/WoodyCore](Sources/WoodyCore) |
-| Split editor panes in a single WebView | [editor.ts](Editor/src/editor.ts) |
-| Workbench, context menus, hover cards, and terminal | [workbench.ts](Editor/src/workbench.ts) · [editor-interactions.ts](Editor/src/editor-interactions.ts) · [terminal.ts](Editor/src/terminal.ts) |
-| ESP32 DAP to GDB/MI adapter | [Adapters/GDBMI](Adapters/GDBMI) |
-| Protocols, configuration examples, and fixtures | [Contracts (Chinese)](contracts/README.md) · [Fixtures](Fixtures) |
-| Design baseline and performance targets | [Delivery plan (Chinese)](docs/07-delivery-plan.md) |
-| Third-party notices | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+</details>
 
 ## License
 
