@@ -1,9 +1,9 @@
 # Woody app icon
 
-<img src="woody.png" width="128" height="128" alt="Wood growth rings with a vermilion text cursor in the cut"/>
+<img src="woody.png" width="128" height="128" alt="A chestnut stag beetle on maple growth rings"/>
 
-Two uneven growth rings trace the end grain of a piece of wood, a play on the name Woody. A square cut opens the outer ring at the lower right and holds the editor’s text cursor.
+A chestnut stag beetle rests across the growth rings of a maple tree. Its mandibles follow a male *Lucanus cervus* specimen photographed by Didier Descouens at the Muséum de Toulouse. [Specimen photograph](https://commons.wikimedia.org/wiki/File:Cerf-volant_MHNT_Dos.jpg)
 
-The [vector master](woody.svg) has separate elements for the deep green tile (`#173A34`), pale wood (`#F3D9A8`) and vermilion cursor (`#FF7555`). The grain is cut out of the wood shape, so the background shows through.
+The exporter uses a separate drawing at 16 and 32 physical pixels to keep the mandibles open and the legs distinct. Larger sizes use the full artwork. [Small drawing](small.svg) · [Full artwork](artwork.png) · [Design prompts](prompt.txt)
 
-The [1024-pixel PNG](woody.png) includes the native macOS mask. Run `swift scripts/create-icon.swift .build/tools/Woody.icns` from the project root to export all icon sizes.
+Run `swift scripts/create-icon.swift .build/tools/Woody.icns` from the project root to generate the ten macOS representations. At 1024 pixels, the centered tile is 824 pixels wide with 100 pixels of transparent margin on each side. [1024-pixel preview](woody.png)

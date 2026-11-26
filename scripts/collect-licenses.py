@@ -12,6 +12,9 @@ sources = {
     "OneDarkPro.txt": root / "Extensions/woody.theme/LICENSE.txt",
     "Solar.txt": root / "Vendor/Solar/LICENSE.txt",
     "Solar-Attribution.md": root / "Vendor/Solar/ATTRIBUTION.md",
+    "VSCodeIcons-MIT.txt": root / "Vendor/VSCodeIcons/LICENSE-MIT.txt",
+    "VSCodeIcons-CC-BY-SA-4.0.txt": root / "Vendor/VSCodeIcons/LICENSE-CC-BY-SA-4.0.txt",
+    "VSCodeIcons-Attribution.md": root / "Vendor/VSCodeIcons/ATTRIBUTION.md",
 }
 for source in (root / "Editor/node_modules").glob("**/LICENSE"):
     name = str(source.parent.relative_to(root / "Editor/node_modules")).replace("/", "_")

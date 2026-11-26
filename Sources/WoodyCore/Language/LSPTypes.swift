@@ -112,7 +112,13 @@ public struct LSPDocumentSnapshot: Sendable {
 
 public enum LanguageIdentifier {
     public static func forFile(_ url: URL) -> String {
+        switch url.lastPathComponent.lowercased() {
+        case "cmakelists.txt": return "cmake"
+        case "cmakecache.txt": return "cmake-cache"
+        default: break
+        }
         switch url.pathExtension.lowercased() {
+        case "cmake": return "cmake"
         case "c", "h": return "c"
         case "cc", "cpp", "cxx", "c++", "hpp", "hh", "hxx": return "cpp"
         case "m": return "objective-c"

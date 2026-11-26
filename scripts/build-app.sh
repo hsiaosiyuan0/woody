@@ -27,7 +27,8 @@ if [[ ! -x "$native_ts_dir/lib/tsc" ]]; then
 fi
 ditto "$native_ts_dir" "$app_dir/Contents/Resources/Tools/typescript"
 cp scripts/Info.plist "$app_dir/Contents/Info.plist"
-if [[ -f .build/tools/Woody.icns ]]; then cp .build/tools/Woody.icns "$app_dir/Contents/Resources/WoodyCowboy.icns"; fi
+cp .build/tools/Woody.icns "$app_dir/Contents/Resources/Woody.icns"
+rm -f "$app_dir/Contents/Resources/WoodyCowboy.icns"
 python3 scripts/collect-licenses.py "$app_dir/Contents/Resources/Licenses"
 cp "$(go env GOROOT)/LICENSE" "$app_dir/Contents/Resources/Licenses/Go.txt"
 codesign --force --deep --sign - "$app_dir"

@@ -46,8 +46,10 @@ extension WorkspaceModel {
         case "woody.esp.flash": runTask("esp.flash")
         case "woody.esp.monitor": runTask("esp.monitor")
         case "woody.esp.menuconfig": runTask("esp.menuconfig")
-        case "woody.settings": webSettingsDirty=true;settingsVisible=true
-        case "woody.language.tools": languageToolsVisible=true; Task { await refreshTools() }
+        case "woody.settings": openSettings()
+        case "woody.language.tools":
+            openSettings(tab: "tools")
+            Task { await refreshTools() }
         case "woody.language.restart": Task { await languages.restartAll(); if let doc=activeDocument { connectLanguage(doc) } }
         case "woody.keybindings.open": openConfiguration(settings.userDirectory.appendingPathComponent("keybindings.json"),template:["version":"1","bindings":[]])
         case "woody.workspace.tasks": if workspace==nil { chooseWorkspace() } else { openConfiguration(root.appendingPathComponent(".woody/tasks.json"),template:["version":"1","tasks":[]]) }
@@ -64,9 +66,20 @@ extension WorkspaceModel {
     func openConfiguration(_ url: URL, template: [String:Any]) {
         do { try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true); if !FileManager.default.fileExists(atPath:url.path) { try JSONSerialization.data(withJSONObject:template,options:[.prettyPrinted,.sortedKeys]).write(to:url,options:.atomic) }; openFile(url) } catch { report(error) }
     }
+    private func openSettings(tab: String? = nil) {
+        if let tab { settingsTab = tab }
+        webSettingsDirty = true
+        settingsVisible = true
+    }
     func installPlugin() {
         let panel=NSOpenPanel(); panel.canChooseDirectories=true; panel.canChooseFiles=false; panel.message="Choose a folder containing woody-plugin.json"
-        if panel.runModal() == .OK,let url=panel.url { Task { do { _=try await plugins.install(directory:url); sidebar="extensions"; sidebarVisible=true } catch { report(error) } } }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do {
+                _ = try await plugins.install(directory: url)
+                openSettings(tab: "extensions")
+            } catch { report(error) }
+        }
     }
 }
 
@@ -86,7 +99,7 @@ extension WorkspaceModel {
     func handle(_ event: NSEvent) -> NSEvent? {
         guard let model else { return event }
         if model.paletteVisible { if event.keyCode==53 { model.paletteVisible=false; model.editor.send("focus"); return nil }; return event }
-        if model.settingsVisible || model.languageToolsVisible { return event }
+        if model.settingsVisible { return event }
         let focused=model.editor.hasFocus
         let functionKey:Set<UInt16>=[122,120,99,118,96,97,98,100,101,109,103,111]
         if (focused || ["input","terminal"].contains(model.webFocusContext)),!functionKey.contains(event.keyCode),event.modifierFlags.intersection([.command,.control,.option]).isEmpty { return event }

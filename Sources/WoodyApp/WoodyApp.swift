@@ -20,7 +20,11 @@ import SwiftUI
     var pendingFiles:[String]=[]
     var processingFiles=false
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let url=Bundle.main.url(forResource:"WoodyCowboy",withExtension:"icns"),let icon=NSImage(contentsOf:url) {NSApp.applicationIconImage=icon}
+        if let iconFile = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+           let url = Bundle.main.url(forResource: iconFile, withExtension: nil),
+           let icon = NSImage(contentsOf: url) {
+            NSApp.applicationIconImage = icon
+        }
         model=WorkspaceModel()
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:1440,height:960),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.title="Woody"

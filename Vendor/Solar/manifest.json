@@ -48,12 +48,12 @@
       "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Settings%2C%20Fine%20Tuning/Settings.svg",
       "sha256": "020de49c920d517cbed5465380b7564e2ff7a942db047bba0a566061a860b4a3"
     },
-    "ruler-cross-pen": {
-      "name": "Ruler Cross Pen",
+    "code": {
+      "name": "Code",
       "style": "Linear",
-      "path": "icons/SVG/Linear/Design, Tools/Ruler Cross Pen.svg",
-      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Design%2C%20Tools/Ruler%20Cross%20Pen.svg",
-      "sha256": "eafcfa82ee78dbbe74ec41d83a98f2344bdafdf0aa693241240c44b184ea1620"
+      "path": "icons/SVG/Linear/Network, IT, Programming/Code.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Network%2C%20IT%2C%20Programming/Code.svg",
+      "sha256": "84a17c14609622ee7dd2dc64a2b9ab9a4a93cd4b558ac0537a752b601d6fa236"
     },
     "alt-arrow-right": {
       "name": "Alt Arrow Right",
@@ -97,6 +97,13 @@
       "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Stop.svg",
       "sha256": "1ab824bc7e73a4df86a439e6880b918849318a182eecb19605a1ec35d1e1cba6"
     },
+    "stop-bold": {
+      "name": "Stop",
+      "style": "Bold",
+      "path": "icons/SVG/Bold/Video, Audio, Sound/Stop.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Bold/Video%2C%20Audio%2C%20Sound/Stop.svg",
+      "sha256": "37c9848f6510377bc5a5d87e1a56c8ccada00206337f3686b0df861217479d18"
+    },
     "sledgehammer": {
       "name": "Sledgehammer",
       "style": "Linear",
@@ -127,10 +134,10 @@
     },
     "menu-dots": {
       "name": "Menu Dots",
-      "style": "Linear",
-      "path": "icons/SVG/Linear/Essentional, UI/Menu Dots.svg",
-      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Essentional%2C%20UI/Menu%20Dots.svg",
-      "sha256": "ffd16aefd8d5aa6fe429e9add78cb830830d53a7ce12036bfb692e4477c620d6"
+      "style": "Bold",
+      "path": "icons/SVG/Bold/Essentional, UI/Menu Dots.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Bold/Essentional%2C%20UI/Menu%20Dots.svg",
+      "sha256": "9f0d408471f3a60c7698cd53ad35ba8fe3aa556836edcef615efea2aec3726e7"
     },
     "programming": {
       "name": "Programming",
@@ -187,13 +194,6 @@
       "path": "icons/SVG/Linear/Arrows/Arrow Up.svg",
       "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Arrows/Arrow%20Up.svg",
       "sha256": "86f086a7bd31e03a039c458f2283c078ea7965afccb27d875ac96e0a7ea46ad0"
-    },
-    "skip-next": {
-      "name": "Skip Next",
-      "style": "Linear",
-      "path": "icons/SVG/Linear/Video, Audio, Sound/Skip Next.svg",
-      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Video%2C%20Audio%2C%20Sound/Skip%20Next.svg",
-      "sha256": "e3a4e30449a2f3b1a52c796545ca00a1ea35ccf11953ca2b687fd3d9426b6d64"
     },
     "command": {
       "name": "Command",

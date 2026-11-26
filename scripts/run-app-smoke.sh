@@ -7,6 +7,7 @@ for argument in "$@"; do
   case "$argument" in
     --native-ime) extra_arguments+=(--smoke-native-ime) ;;
     --allow-occluded) extra_arguments+=(--smoke-allow-occluded) ;;
+    --workbench) extra_arguments+=(--smoke-workbench-only) ;;
     *) print -u2 "Unknown smoke option: $argument"; exit 2 ;;
   esac
 done

@@ -1,6 +1,8 @@
 /// <reference path="./workbench-css.d.ts" />
 import "./workbench.css";
-import {solarIcon, hydrateSolarIcons} from "./icons";
+import {solarIcon, hydrateSolarIcons, tabCloseIcon} from "./icons";
+import {fileIcon, folderIcon} from "./file-icons";
+import {installTabReordering} from "./tab-reorder";
 export {solarIcon as workbenchIcon} from "./icons";
 
 type AnyRecord = Record<string, any>;
@@ -9,7 +11,8 @@ type WorkbenchOptions = {emit: (action: string, payload?: any) => void};
 let state: AnyRecord = {};
 let emit: WorkbenchOptions["emit"] = () => {};
 let initialized = false, menuAnchor: HTMLElement | null = null, restoreFocus: HTMLElement | null = null;
-let searchDraft = "", extensionQuery = "", paletteQuery = "", paletteIndex = 0, settingsTab = "editor", keybindingsScope = "user";
+let tabReordering: ReturnType<typeof installTabReordering> | undefined;
+let searchDraft = "", extensionQuery = "", paletteQuery = "", paletteIndex = 0, keybindingsScope = "user";
 let lastFocus = "", sidebarWidth = 208, panelHeight = 180;
 const rendered = new Map<string, string>(), expandedDirectories = new Map<string, boolean>(), expandedVariables = new Set<number>();
 const outputs = new Map<string, string>(), outputRevisions = new Map<string, number>();
@@ -20,7 +23,10 @@ const basename = (path: string) => String(path || "").split("/").filter(Boolean)
 const fmt = (value: any) => typeof value === "string" ? value : JSON.stringify(value ?? "");
 const icon = solarIcon;
 function button(label: string, name: string, action: string, extra = "") { return `<button type="button" class="wb-icon-button" data-action="${esc(action)}" title="${esc(label)}" aria-label="${esc(label)}" ${extra}>${icon(name)}</button>`; }
-function changed(key: string, data: any) { const value=JSON.stringify(data);if(rendered.get(key)===value)return false;rendered.set(key,value);return true; }
+// Native dictionaries can arrive with different key orders on each snapshot.
+// Equal state must retain its DOM, including targets between mouse down and up.
+function renderSignature(data: any): string {return JSON.stringify(data,(_key,value)=>value&&typeof value==="object"&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);}
+function changed(key: string, data: any) { const value=renderSignature(data);if(rendered.get(key)===value)return false;rendered.set(key,value);return true; }
 function currentSidebar() {return typeof state.sidebar === "object" ? state.sidebar.id || "files" : state.sidebar || "files";}
 function sidebarVisible() {return state.sidebarVisible ?? state.sidebar?.visible ?? true;}
 function currentTab() {return state.panel?.tab || "Build";}
@@ -36,6 +42,7 @@ function focusContext(target:HTMLElement){if(target.closest("#terminal-host,#ser
 export function initWorkbench(options: WorkbenchOptions) {
   emit=options.emit;if(initialized)return;initialized=true;
   hydrateSolarIcons(document);
+  tabReordering = installTabReordering($("wb-document-tabs"), (id, before) => emit("reorderDocument", {id, before}));
   document.addEventListener("click",handleClick);
   document.addEventListener("contextmenu",handleContextMenu);
   document.addEventListener("keydown",handleKeyDown,true);
@@ -43,10 +50,16 @@ export function initWorkbench(options: WorkbenchOptions) {
   document.addEventListener("focusin",event=>{const target=event.target as HTMLElement;setFocus(focusContext(target));});
   $("wb-search-input").addEventListener("input",event=>{searchDraft=(event.target as HTMLInputElement).value;});
   $("wb-search-form").addEventListener("submit",event=>{event.preventDefault();emit("search",{query:searchDraft});});
-  $("wb-extension-search").addEventListener("input",event=>{extensionQuery=(event.target as HTMLInputElement).value;renderExtensions(true);});
   $("wb-evaluate-form").addEventListener("submit",event=>{event.preventDefault();const input=$("wb-evaluate-input") as HTMLInputElement;const expression=input.value.trim();if(expression){emit("evaluate",{expression});input.value="";}});
   $("wb-palette-input").addEventListener("input",event=>{paletteQuery=(event.target as HTMLInputElement).value;paletteIndex=0;renderPaletteResults();});
   $("wb-settings-content").addEventListener("change",handleSettingChange);
+  $("wb-settings-content").addEventListener("input", event => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.id === "wb-extension-search") {
+      extensionQuery = input.value;
+      renderExtensions();
+    }
+  });
   $("wb-settings-content").addEventListener("focusout",()=>setTimeout(()=>renderModal(),0));
   installResize($("wb-sidebar-resizer"),"sidebar");installResize($("wb-panel-resizer"),"panel");installWindowDrag();
   window.addEventListener("resize",()=>{if(!$("wb-menu").hidden)closeMenu(false);});
@@ -80,11 +93,32 @@ function renderToolbar() {
   $("wb-debug-button").innerHTML=`${icon(debugState==="stopped"?"play":debugState==="running"?"pause":"debug")}<span>${debugState==="stopped"?"Continue":debugState==="running"?"Pause":"Debug"}</span>`;$("wb-debug-button").dataset.action=debugState==="running"?"woody.debug.pause":"woody.debug.start";
   $("wb-debug-button").title=debugState==="stopped"?"Continue · F5":debugState==="running"?"Pause Debugging":"Start Debugging · F5";
 }
-function fileIcon(language?: string) {return icon(language && language!=="plaintext"?"fileCode":"file");}
 function renderTabs() {
-  const documents=state.documents || [];if(!changed("tabs",[documents,state.activeID]))return;
-  const tabs=$("wb-document-tabs");tabs.innerHTML=documents.map((doc:any)=>`<div class="wb-document-tab ${doc.id===state.activeID||doc.active?"is-active":""}" role="tab" aria-selected="${!!(doc.id===state.activeID||doc.active)}" tabindex="0" data-document="${esc(doc.id)}" title="${esc(doc.path||doc.title)}"><span class="wb-file-language">${fileIcon(doc.language)}</span><span class="wb-tab-label">${esc(doc.title||basename(doc.path))}</span>${doc.readOnly?`<span class="wb-tab-readonly" title="Read-only">Read only</span>`:""}<button type="button" class="wb-tab-close ${doc.dirty?"is-dirty":""}" data-close-document="${esc(doc.id)}" aria-label="Close ${esc(doc.title)}" title="${doc.dirty?"Unsaved changes · ":""}Close">${doc.dirty?`<span class="wb-dirty-dot"></span>${icon("close")}`:icon("close")}</button></div>`).join("");
-  tabs.querySelector<HTMLElement>(".is-active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  const documents = state.documents || [];
+  if (!changed("tabs", [documents, state.activeID, document.documentElement.dataset.appearance])) return;
+  const tabs = $("wb-document-tabs");
+  const previousActive = tabs.querySelector<HTMLElement>(".is-active")?.dataset.document;
+  const focused = document.activeElement as HTMLElement | null;
+  const focusedId = focused?.closest<HTMLElement>("[data-document]")?.dataset.document;
+  const focusClose = focused?.matches("[data-close-document]");
+  tabs.innerHTML = documents.map((doc: any) => {
+    const active = doc.id === state.activeID || doc.active;
+    const id = esc(doc.id), title = esc(doc.title || basename(doc.path));
+    return `<div class="wb-document-tab ${active ? "is-active" : ""}" role="tab" aria-selected="${!!active}" tabindex="0" data-document="${id}" title="${esc(doc.path || doc.title)}">
+      ${fileIcon(doc.path || doc.title || "", doc.language)}<span class="wb-tab-label">${title}</span>
+      ${doc.readOnly ? '<span class="wb-tab-readonly" title="Read-only">Read only</span>' : ""}
+      <button type="button" class="wb-tab-close ${doc.dirty ? "is-dirty" : ""}" data-close-document="${id}" aria-label="Close ${title}" title="${doc.dirty ? "Unsaved changes · " : ""}Close">${doc.dirty ? '<span class="wb-dirty-dot"></span>' : ""}${tabCloseIcon}</button>
+    </div>`;
+  }).join("");
+  tabReordering?.refresh();
+  if (focusedId) {
+    const attribute = focusClose ? "data-close-document" : "data-document";
+    tabs.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(focusedId)}"]`)?.focus({preventScroll:true});
+  }
+  const active = tabs.querySelector<HTMLElement>(".is-active");
+  if (active?.dataset.document !== previousActive && !tabs.classList.contains("is-reordering")) {
+    active?.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
   $("wb-welcome").hidden=documents.length>0;
 }
 function renderBreadcrumbs() {
@@ -95,32 +129,33 @@ function renderBreadcrumbs() {
   $("wb-breadcrumb-path").innerHTML=parents.map(part=>`<span>${esc(part)}</span>`).join(icon("chevron"));
   $("wb-breadcrumb-path").title=parents.join("/");
   $("wb-debug-controls").hidden=!["running","stopped","starting"].includes(debug.state);
-  $("wb-debug-controls").innerHTML=`${button("Step Over · F10","step","woody.debug.next",debug.state!=="stopped"?"disabled":"")}${button("Step Into · F11","arrowDown","woody.debug.stepIn",debug.state!=="stopped"?"disabled":"")}${button("Step Out · ⇧F11","arrowUp","woody.debug.stepOut",debug.state!=="stopped"?"disabled":"")}${button("Stop Debugging · ⇧F5","stop","woody.debug.stop")}`;
+  $("wb-debug-controls").innerHTML=`${button("Step Over · F10","step","woody.debug.next",debug.state!=="stopped"?"disabled":"")}${button("Step Into · F11","arrowDown","woody.debug.stepIn",debug.state!=="stopped"?"disabled":"")}${button("Step Out · ⇧F11","arrowUp","woody.debug.stepOut",debug.state!=="stopped"?"disabled":"")}${button("Stop Debugging · ⇧F5","debugStop","woody.debug.stop")}`;
   const banner=$("wb-range-banner");banner.hidden=!doc?.readOnly&&!doc?.large;banner.innerHTML=doc?.readOnly ? `${icon("info")}<span>Read-only preview · First 4 MiB</span><button data-action="woody.editor.openFull">Open Full File</button>`:`${icon("info")}<span>Large file · Lightweight editing</span>`;
 }
 function renderSidebar() {
   const id=currentSidebar(),visible=sidebarVisible();$("wb-sidebar").hidden=!visible;$("wb-sidebar-resizer").hidden=!visible;
   for(const button of document.querySelectorAll<HTMLElement>("[data-sidebar]")){const selected=button.dataset.sidebar===id&&visible;button.classList.toggle("is-active",selected);button.setAttribute("aria-pressed",String(selected));}
-  $("wb-sidebar-title").textContent=({files:"Explorer",search:"Search",debug:"Run and Debug",extensions:"Extensions"}as AnyRecord)[id]||"Explorer";
+  $("wb-sidebar-title").textContent=({files:"Explorer",search:"Search",debug:"Run and Debug"}as AnyRecord)[id]||"Explorer";
   for(const page of document.querySelectorAll<HTMLElement>(".wb-sidebar-page"))page.hidden=page.id!==`wb-sidebar-${id}`;
-  $("wb-sidebar-install").hidden=id!=="extensions";
   $("wb-sidebar-new-file").hidden=id!=="files";
-  if(id==="files")renderFiles();else if(id==="search")renderSearch();else if(id==="debug")renderDebug();else if(id==="extensions")renderExtensions();
+  if(id==="files")renderFiles();else if(id==="search")renderSearch();else if(id==="debug")renderDebug();
   renderESP();
 }
 function renderFiles() {
   const focusedFile=(document.activeElement as HTMLElement)?.closest<HTMLElement>("[data-file]")?.dataset.file;
-  if(!changed("files",[state.files,state.workspace,activeDocument()?.path,Array.from(expandedDirectories)]))return;
-  const root=state.workspace?.path?state.workspace:null;$("wb-tree-root").hidden=!root;$("wb-tree-root").innerHTML=`${icon("down")}<span>${esc(root?.name||basename(root?.path)||"")}</span>`;
+  if(!changed("files",[state.files,state.workspace,activeDocument()?.path,Array.from(expandedDirectories),document.documentElement.dataset.appearance]))return;
+  const root = state.workspace?.path ? state.workspace : null;
+  const tree = $("wb-file-tree");
+  tree.setAttribute("aria-label", root ? `Files in ${root.name || basename(root.path)}` : "Workspace files");
   const rows:string[]=[];
   const walk=(files:any[],depth:number)=>{for(const file of files || []){const path=file.path||file.url||"",directory=!!file.directory,expanded=expandedDirectories.has(path)?expandedDirectories.get(path):!!file.expanded;
-    rows.push(`<button type="button" role="treeitem" aria-level="${depth+1}" ${directory?`aria-expanded="${expanded}"`:""} class="wb-tree-row ${activeDocument()?.path===path?"is-active":""}" style="--depth:${depth}" data-file="${esc(path)}" data-directory="${directory}" title="${esc(path)}"><span class="wb-tree-arrow">${directory?icon(expanded?"down":"chevron"):""}</span><span class="wb-tree-file-icon ${directory?"":"wb-file-language"}">${directory?icon("folder"):fileIcon(file.language||languageForFile(path))}</span><span class="wb-tree-label">${esc(file.name||basename(path))}</span></button>`);
+    const name = file.name || basename(path);
+    rows.push(`<button type="button" role="treeitem" aria-level="${depth+1}" ${directory?`aria-expanded="${expanded}"`:""} class="wb-tree-row ${activeDocument()?.path===path?"is-active":""}" style="--depth:${depth}" data-file="${esc(path)}" data-directory="${directory}" title="${esc(path)}"><span class="wb-tree-arrow">${directory?icon(expanded?"down":"chevron"):""}</span>${directory ? folderIcon(path || name, !!expanded) : fileIcon(path || name, file.language)}<span class="wb-tree-label">${esc(name)}</span></button>`);
     if(directory&&expanded){if(Array.isArray(file.children))walk(file.children,depth+1);else rows.push(`<div class="wb-tree-loading" style="--depth:${depth+1}">Loading…</div>`);}
   }};walk(state.files || [],0);
-  $("wb-file-tree").innerHTML=rows.join("") || `<div class="wb-sidebar-empty">${root?"No files in this folder.":"Open a folder to browse files."}${!root?'<button class="wb-text-button" data-action="woody.workspace.open">Open Folder…</button>':""}</div>`;
-  if(focusedFile)Array.from($("wb-file-tree").querySelectorAll<HTMLElement>("[data-file]")).find(row=>row.dataset.file===focusedFile)?.focus();
+  tree.innerHTML=rows.join("") || `<div class="wb-sidebar-empty">${root?"No files in this folder.":"Open a folder to browse files."}${!root?'<button class="wb-text-button" data-action="woody.workspace.open">Open Folder…</button>':""}</div>`;
+  if(focusedFile)Array.from(tree.querySelectorAll<HTMLElement>("[data-file]")).find(row=>row.dataset.file===focusedFile)?.focus();
 }
-function languageForFile(path:string) {const extension=path.split(".").pop()?.toLowerCase();return ({c:"c",cpp:"cpp",hpp:"cpp",h:"cpp",swift:"swift",py:"python",go:"go",ts:"typescript",tsx:"typescriptreact",js:"javascript"}as AnyRecord)[extension||""]||"plaintext";}
 function renderSearch() {
   const search=state.search || {};if(!changed("search",search))return;
   const input=$("wb-search-input") as HTMLInputElement;if(document.activeElement!==input && typeof search.query==="string"){searchDraft=search.query;input.value=searchDraft;}
@@ -154,10 +189,15 @@ function renderDebug() {
   $("wb-debug-breakpoints-heading").hidden=!breakpoints.length;
   $("wb-debug-breakpoints").innerHTML=breakpoints.map((bp:any)=>`<div class="wb-breakpoint-row">${icon("dot","wb-breakpoint-dot")}<button data-open-path="${esc(bp.path)}" data-line="${Number(bp.line)}">${esc(basename(bp.path))}<span>:${Number(bp.line)}</span></button><button class="wb-icon-button" data-remove-breakpoint="${esc(bp.path)}" data-line="${Number(bp.line)}" title="Remove breakpoint" aria-label="Remove breakpoint">${icon("close")}</button></div>`).join("") || `<p class="wb-help wb-debug-empty">No breakpoints.</p>`;
 }
-function renderExtensions(force=false) {
-  if(!force&&!changed("extensions",[state.extensions,extensionQuery]))return;
+function renderExtensions() {
+  const list = document.getElementById("wb-extension-list");
+  if (!list || !changed("extensions", [state.extensions, extensionQuery])) return;
+  const focused = document.activeElement;
+  const controlAttribute = focused?.hasAttribute("data-extension-menu") ? "data-extension-menu" : "data-extension-toggle";
+  const focusedExtension = focused?.getAttribute(controlAttribute);
   const query=extensionQuery.toLowerCase(),extensions=(state.extensions || []).filter((item:any)=>!query||`${item.name} ${item.id} ${item.runtime}`.toLowerCase().includes(query));
-  $("wb-extension-list").innerHTML=extensions.map((item:any)=>`<article class="wb-extension" data-extension="${esc(item.id)}"><div class="wb-extension-title">${icon(item.runtime==="declarative"?"settings":"extensions")}<strong>${esc(item.name||item.id)}</strong><button class="wb-icon-button" data-extension-menu="${esc(item.id)}" data-menu title="Extension actions" aria-label="Extension actions">${icon("more")}</button></div><div class="wb-extension-description">${esc(item.description||item.id)}</div><div class="wb-extension-meta"><span>${esc(item.runtime==="declarative"?"Theme":item.runtime==="quickjs"?"QuickJS":"Go")} · ${esc(item.version||"")}</span><span class="wb-extension-state ${item.state==="failed"?"is-error":""}">${esc(item.enabled===false?"Disabled":item.state==="declarative"?"Loaded":item.state==="active"?"Active":item.state==="failed"?"Failed":"Ready")}</span><button class="wb-mini-button" data-extension-toggle="${esc(item.id)}" data-enabled="${item.enabled!==false}">${item.enabled===false?"Enable":"Disable"}</button></div>${(item.lastError||item.error)?`<p class="wb-inline-error">${esc(item.lastError||item.error)}</p>`:""}</article>`).join("") || `<div class="wb-sidebar-empty">${extensionQuery?"No matching extensions.":"No extensions installed."}</div>`;
+  list.innerHTML=extensions.map((item:any)=>`<article class="wb-extension" data-extension="${esc(item.id)}"><div class="wb-extension-title">${icon(item.runtime==="declarative"?"settings":"extensions")}<strong>${esc(item.name||item.id)}</strong><button class="wb-icon-button" data-extension-menu="${esc(item.id)}" data-menu aria-haspopup="menu" title="Extension actions" aria-label="Actions for ${esc(item.name||item.id)}">${icon("more")}</button></div><div class="wb-extension-description">${esc(item.description||item.id)}</div><div class="wb-extension-meta"><span>${esc(item.runtime==="declarative"?"Theme":item.runtime==="quickjs"?"QuickJS":"Go")} · ${esc(item.version||"")}</span><span class="wb-extension-state ${item.state==="failed"?"is-error":""}">${esc(item.enabled===false?"Disabled":item.state==="declarative"?"Loaded":item.state==="active"?"Active":item.state==="failed"?"Failed":"Ready")}</span><button class="wb-mini-button" data-extension-toggle="${esc(item.id)}" data-enabled="${item.enabled!==false}">${item.enabled===false?"Enable":"Disable"}</button></div>${(item.lastError||item.error)?`<p class="wb-inline-error">${esc(item.lastError||item.error)}</p>`:""}</article>`).join("") || `<p class="wb-help">${extensionQuery?"No matching extensions.":"No extensions installed."}</p>`;
+  if (focusedExtension) list.querySelector<HTMLElement>(`[${controlAttribute}="${CSS.escape(focusedExtension)}"]`)?.focus({preventScroll:true});
 }
 function renderESP() {
   const serial=state.serial || {},enabled=!!serial.enabled;$("wb-esp-context").hidden=!enabled || !["files","debug"].includes(currentSidebar());if(!enabled||!changed("esp",serial))return;
@@ -212,7 +252,9 @@ function renderStatus() {
   const status=state.status || {},doc=activeDocument(),problems=state.problems || [],debugState=state.debug?.state;
   if(!changed("status",[status,problems.length,doc?.encoding,doc?.lineEnding,state.taskRunning,state.taskState,debugState,state.settings?.values?.["appearance.theme"]]))return;
   $("wb-statusbar").classList.toggle("is-debugging",["running","stopped"].includes(debugState));
-  $("wb-status-language").innerHTML=`<span class="wb-status-dot ${/missing|not installed|failed/i.test(status.service||"")?"is-warning":""}"></span>${esc(status.language==="plaintext"?"Plain Text":status.language||"Plain Text")}`;$("wb-status-language").title=status.service||"Language Tools";
+  const language = status.language || "plaintext";
+  const languageLabel = ({plaintext: "Plain Text", json: "JSON"} as Record<string, string>)[language] ?? language;
+  $("wb-status-language").innerHTML=`<span class="wb-status-dot ${/missing|not installed|failed/i.test(status.service||"")?"is-warning":""}"></span>${esc(languageLabel)}`;$("wb-status-language").title=status.service||"Language Tools";
   $("wb-status-problems").innerHTML=`${icon(problems.length?"warning":"check")}<span>${problems.length?`${problems.length} problems`:"No problems"}</span>`;
   $("wb-status-task").textContent=state.taskRunning?state.taskState||"Working…":"";
   $("wb-status-detail").textContent=status.detail||"";$("wb-status-cursor").textContent=status.cursor||"Ln 1, Col 1";$("wb-status-encoding").textContent=doc?.encoding||"UTF-8";$("wb-status-ending").textContent=doc?.lineEnding||"LF";
@@ -224,7 +266,7 @@ function handleClick(event: MouseEvent) {
   if(target.closest("#wb-file-name-backdrop"))return;
   const actionButton=target.closest<HTMLElement>("[data-action]");
   if(actionButton){const action=actionButton.dataset.action!;if((actionButton as HTMLButtonElement).disabled)return;
-    const local:Record<string,()=>void>={"build.primary":()=>command(state.taskRunning?"woody.task.cancel":"woody.build"),"panel.close":()=>{setPanel(currentTab(),false);focusEditor();},"output.clear":()=>{const channel=currentTab();receiveWorkbenchOutput({channel,text:""});emit("clearOutput",{channel});},"output.revealLogs":()=>emit("revealLogs",{}),"terminal.new":()=>{setPanel("Terminal");emit("terminal.select",{session:"shell"});},"esp.refresh":()=>emit("refreshSerialPorts",{}),"esp.setTarget":()=>emit("setESPTarget",{}),"palette.close":()=>closePalette(),"settings.close":()=>closeSettings(),"tools.close":()=>emit("closeTools",{}),"error.dismiss":()=>emit("dismissError",{}),"keybindings.apply":()=>saveKeybindings(false),"keybindings.open":()=>saveKeybindings(true),"settings.openJSON":()=>emit("openSettingsJSON",{}),"theme.create":()=>emit("createTheme",{}),"theme.edit":()=>emit("editTheme",{})};
+    const local:Record<string,()=>void>={"build.primary":()=>command(state.taskRunning?"woody.task.cancel":"woody.build"),"panel.close":()=>{setPanel(currentTab(),false);focusEditor();},"output.clear":()=>{const channel=currentTab();receiveWorkbenchOutput({channel,text:""});emit("clearOutput",{channel});},"output.revealLogs":()=>emit("revealLogs",{}),"terminal.new":()=>{setPanel("Terminal");emit("terminal.select",{session:"shell"});},"esp.refresh":()=>emit("refreshSerialPorts",{}),"esp.setTarget":()=>emit("setESPTarget",{}),"palette.close":()=>closePalette(),"settings.close":()=>closeSettings(),"error.dismiss":()=>emit("dismissError",{}),"keybindings.apply":()=>saveKeybindings(false),"keybindings.open":()=>saveKeybindings(true),"settings.openJSON":()=>emit("openSettingsJSON",{}),"theme.create":()=>emit("createTheme",{}),"theme.edit":()=>emit("editTheme",{})};
     if(local[action])local[action]();else command(action);return;
   }
   const sidebar=target.closest<HTMLElement>("[data-sidebar]");if(sidebar){changeSidebar(sidebar.dataset.sidebar!);return;}
@@ -238,7 +280,15 @@ function handleClick(event: MouseEvent) {
   const removeBreakpoint=target.closest<HTMLElement>("[data-remove-breakpoint]");if(removeBreakpoint){emit("toggleBreakpoint",{path:removeBreakpoint.dataset.removeBreakpoint,line:Number(removeBreakpoint.dataset.line)});return;}
   const toggle=target.closest<HTMLElement>("[data-extension-toggle]");if(toggle){emit("extension",{op:toggle.dataset.enabled==="true"?"disable":"enable",id:toggle.dataset.extensionToggle});return;}
   const extensionMenu=target.closest<HTMLElement>("[data-extension-menu]");if(extensionMenu){openExtensionMenu(extensionMenu,extensionMenu.dataset.extensionMenu!);return;}
-  const settingsTabButton=target.closest<HTMLElement>("[data-settings-tab]");if(settingsTabButton){settingsTab=settingsTabButton.dataset.settingsTab!;renderModal(true);return;}
+  const settingsTabButton = target.closest<HTMLElement>("[data-settings-tab]");
+  if (settingsTabButton) {
+    const tab = settingsTabButton.dataset.settingsTab!;
+    state.settingsTab = tab;
+    emit("setSettingsTab", {tab});
+    renderModal(true);
+    $("wb-settings-tabs").querySelector<HTMLElement>(".is-active")?.focus();
+    return;
+  }
   const tool=target.closest<HTMLElement>("[data-tool-install]");if(tool){emit("tool.install",{kind:tool.dataset.toolInstall});return;}
   const debuggerInstaller=target.closest<HTMLElement>("[data-debugger-install]");if(debuggerInstaller){emit("debugger.install",{kind:debuggerInstaller.dataset.debuggerInstall});return;}
   const chooseTool=target.closest<HTMLElement>("[data-tool-choose]");if(chooseTool){emit("tool.choose",{kind:chooseTool.dataset.toolChoose});return;}
@@ -247,7 +297,6 @@ function handleClick(event: MouseEvent) {
   const menu=target.closest<HTMLElement>("[data-menu]");if(menu){event.stopPropagation();openNamedMenu(menu,menu.dataset.menu||"");return;}
   if(target.id==="wb-palette-backdrop")closePalette();
   if(target.id==="wb-settings-backdrop")closeSettings();
-  if(target.id==="wb-tools-backdrop")emit("closeTools",{});
   if(target.id==="wb-error-backdrop")emit("dismissError",{});
 }
 function openNamedMenu(anchor: HTMLElement, name: string) {
@@ -275,14 +324,47 @@ function openOutputMenu(anchor:HTMLElement) {const channels=(state.panel?.channe
 function openExtensionMenu(anchor:HTMLElement,id:string) {
   const extension=(state.extensions||[]).find((item:any)=>item.id===id);if(!extension)return;
   const commands=extension.commands || (state.commands||[]).filter((x:any)=>x.id?.startsWith(id+"."));
-  showMenu(anchor,[...commands.map((item:any)=>({label:item.title||item.id,icon:"play",action:()=>command(item.id)})),...(commands.length?[{separator:true}]:[]),{label:extension.enabled===false?"Enable":"Disable",action:()=>emit("extension",{op:extension.enabled===false?"enable":"disable",id})},{label:"Show Extension Output",action:()=>setPanel("Extensions")},{label:"Reveal in Finder",icon:"external",action:()=>emit("extension",{op:"reveal",id})},...(extension.state==="failed"?[{label:"Retry Activation",icon:"refresh",action:()=>emit("extension",{op:"activate",id})}]:[]),...(extension.canUninstall||extension.userInstalled?[{separator:true},{label:"Uninstall…",icon:"trash",action:()=>emit("extension",{op:"uninstall",id})}]:[])]);
+  showMenu(anchor, [
+    ...commands.map((item:any)=>({label:item.title||item.id,icon:"play",action:()=>{closeSettings();command(item.id);}})),
+    ...(commands.length?[{separator:true}]:[]),
+    {label:extension.enabled===false?"Enable":"Disable",action:()=>emit("extension",{op:extension.enabled===false?"enable":"disable",id})},
+    {label:"Show Extension Output",action:()=>{closeSettings();setPanel("Extensions");}},
+    {label:"Reveal in Finder",icon:"external",action:()=>emit("extension",{op:"reveal",id})},
+    ...(extension.state==="failed"?[{label:"Retry Activation",icon:"refresh",action:()=>emit("extension",{op:"activate",id})}]:[]),
+    ...(extension.canUninstall||extension.userInstalled?[{separator:true},{label:"Uninstall…",icon:"trash",action:()=>emit("extension",{op:"uninstall",id})}]:[])
+  ]);
+}
+function openDocumentMenu(tab: HTMLElement, point?: MouseEvent) {
+  const id = tab.dataset.document!;
+  const documents = state.documents || [];
+  const index = documents.findIndex((doc: any) => doc.id === id);
+  if (index < 0) return;
+  const doc = documents[index];
+  const move = (before: string | null) => {
+    tab.focus({preventScroll:true});
+    emit("reorderDocument", {id, before});
+  };
+  showMenu(tab, [
+    {label:"Save",shortcut:"⌘S",action:()=>emit("documentAction",{op:"save",id})},
+    {label:"Save As…",shortcut:"⌘⇧S",action:()=>emit("documentAction",{op:"saveAs",id})},
+    {separator:true},
+    {label:"Reveal in Finder",icon:"external",disabled:!doc.path,action:()=>emit("documentAction",{op:"reveal",id})},
+    {label:"Copy Path",icon:"copy",disabled:!doc.path,action:()=>emit("documentAction",{op:"copyPath",id})},
+    {separator:true},
+    {label:"Move Tab Left",disabled:index===0,action:()=>move(documents[index-1].id)},
+    {label:"Move Tab Right",disabled:index===documents.length-1,action:()=>move(documents[index+2]?.id ?? null)},
+    {separator:true},
+    {label:"Close",shortcut:"⌘W",action:()=>emit("closeDocument",{id})},
+    {label:"Close Other Tabs",disabled:documents.length<2,action:()=>emit("documentAction",{op:"closeOthers",id})},
+    {label:"Close All Tabs",action:()=>emit("documentAction",{op:"closeAll",id})}
+  ], point);
 }
 function handleContextMenu(event:MouseEvent) {
   if(event.defaultPrevented)return;
   const target=event.target as HTMLElement;
   if(target.closest(".cm-editor,.cm-tooltip,.woody-hover,.xterm,#terminal-host,#serial-terminal-host"))return;
   const tab=target.closest<HTMLElement>("[data-document]");
-  if(tab){event.preventDefault();const id=tab.dataset.document!,doc=(state.documents||[]).find((d:any)=>d.id===id);showMenu(tab,[{label:"Save",shortcut:"⌘S",action:()=>emit("documentAction",{op:"save",id})},{label:"Save As…",shortcut:"⌘⇧S",action:()=>emit("documentAction",{op:"saveAs",id})},{separator:true},{label:"Reveal in Finder",icon:"external",disabled:!doc?.path,action:()=>emit("documentAction",{op:"reveal",id})},{label:"Copy Path",icon:"copy",disabled:!doc?.path,action:()=>emit("documentAction",{op:"copyPath",id})},{separator:true},{label:"Close",shortcut:"⌘W",action:()=>emit("closeDocument",{id})},{label:"Close Other Tabs",disabled:(state.documents||[]).length<2,action:()=>emit("documentAction",{op:"closeOthers",id})},{label:"Close All Tabs",action:()=>emit("documentAction",{op:"closeAll",id})}],event);return;}
+  if(tab){event.preventDefault();openDocumentMenu(tab,event);return;}
   const file=target.closest<HTMLElement>("[data-file]");
   if(file){event.preventDefault();const path=file.dataset.file!,directory=file.dataset.directory==="true";showMenu(file,[...(!directory?[{label:"Open",icon:"file",action:()=>emit("openFile",{path})},{label:"Open to the Side",icon:"split",action:()=>emit("fileAction",{op:"openToSide",path})},{separator:true}]:[{label:"New File…",icon:"plus",action:()=>promptFileName("newFile",path)},{label:"New Folder…",icon:"folder",action:()=>promptFileName("newFolder",path)},{separator:true}]),{label:"Reveal in Finder",icon:"external",action:()=>emit("fileAction",{op:"reveal",path})},{label:"Copy Path",icon:"copy",action:()=>emit("fileAction",{op:"copyPath",path})},{separator:true},{label:"Rename…",action:()=>promptFileName("rename",path)}],event);return;}
   const extension=target.closest<HTMLElement>("[data-extension]");if(extension){event.preventDefault();openExtensionMenu(extension,extension.dataset.extension!);return;}
@@ -307,8 +389,8 @@ function handleKeyDown(event:KeyboardEvent) {
   if($("wb-menu").hidden&&menuTrigger&&["ArrowDown","Enter"," "].includes(event.key)){event.preventDefault();event.stopPropagation();if(menuTrigger.dataset.extensionMenu)openExtensionMenu(menuTrigger,menuTrigger.dataset.extensionMenu);else openNamedMenu(menuTrigger,menuTrigger.dataset.menu||"");return;}
   if(!$("wb-menu").hidden){const items=Array.from($("wb-menu").querySelectorAll<HTMLButtonElement>("button:not(:disabled)")),index=items.indexOf(document.activeElement as HTMLButtonElement);if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeMenu();}else if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();items[(index+(event.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus();}else if(event.key==="Tab"){closeMenu(false);}return;}
   if(state.paletteVisible){if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closePalette();}else if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();paletteIndex=Math.max(0,Math.min(paletteItems().length-1,paletteIndex+(event.key==="ArrowDown"?1:-1)));renderPaletteResults();}else if(event.key==="Enter"){event.preventDefault();event.stopPropagation();choosePaletteItem();}trapFocus(event,$("wb-palette"));return;}
-  const modal=state.settingsVisible?$("wb-settings-dialog"):state.languageToolsVisible?$("wb-tools-dialog"):state.errorMessage?$("wb-error-dialog"):null;
-  if(modal){if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(state.errorMessage)emit("dismissError",{});else if(state.languageToolsVisible)emit("closeTools",{});else closeSettings();}trapFocus(event,modal);return;}
+  const modal=state.errorMessage?$("wb-error-dialog"):state.settingsVisible?$("wb-settings-dialog"):null;
+  if(modal){if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(state.errorMessage)emit("dismissError",{});else closeSettings();}trapFocus(event,modal);return;}
   const treeRow=(event.target as HTMLElement).closest<HTMLElement>("#wb-file-tree [data-file]");
   if(treeRow&&["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End","Enter"," "].includes(event.key)){
     event.preventDefault();event.stopPropagation();const rows=Array.from($("wb-file-tree").querySelectorAll<HTMLElement>("[data-file]")),index=rows.indexOf(treeRow),level=Number(treeRow.getAttribute("aria-level"))||1;
@@ -321,13 +403,21 @@ function handleKeyDown(event:KeyboardEvent) {
     else if(event.key==="ArrowLeft"){if(treeRow.dataset.directory==="true"&&treeRow.getAttribute("aria-expanded")==="true")treeRow.click();else{for(let i=index-1;i>=0;i--)if(Number(rows[i].getAttribute("aria-level"))<level){focus(rows[i]);break;}}}
     else treeRow.click();return;
   }
-  const tab=(event.target as HTMLElement).closest<HTMLElement>("[data-document]");if(tab&&(event.key==="Enter"||event.key===" ")){event.preventDefault();emit("activateDocument",{id:tab.dataset.document});}
+  const tab=(event.target as HTMLElement).closest<HTMLElement>("[data-document]");
+  if(tab && event.target === tab) {
+    if(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault(); event.stopPropagation(); openDocumentMenu(tab); return;
+    }
+    if(event.key === "Enter" || event.key === " ") {
+      event.preventDefault(); emit("activateDocument",{id:tab.dataset.document}); return;
+    }
+  }
   if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="a"&&(event.target as HTMLElement).closest("#wb-output-container")){event.preventDefault();const range=document.createRange();range.selectNodeContents($("wb-output-text"));window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range);}
 }
 function trapFocus(event:KeyboardEvent,container:HTMLElement){if(event.key!=="Tab")return;const nodes=Array.from(container.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex="0"]')).filter(x=>x.offsetParent!==null),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
 function paletteItems(){const query=paletteQuery.trim().toLowerCase();if(state.quickOpen)return(state.fileIndex||[]).map((x:any)=>typeof x==="string"?{path:x,name:basename(x)}:x).filter((file:any)=>!query||String(file.path||file.name).toLowerCase().includes(query)).slice(0,80);return(state.commands||[]).filter((item:any)=>!query||`${item.category||""} ${item.title||item.id}`.toLowerCase().includes(query)).slice(0,80);}
-function renderPalette(){const visible=!!state.paletteVisible,wasHidden=$("wb-palette-backdrop").hidden;$("wb-palette-backdrop").hidden=!visible;if(!visible)return;if(wasHidden){paletteQuery="";paletteIndex=0;const input=$("wb-palette-input") as HTMLInputElement;input.value="";input.placeholder=state.quickOpen?"Search files by name…":"Type a command…";$("wb-palette-kind").innerHTML=icon(state.quickOpen?"search":"command");requestAnimationFrame(()=>input.focus());}if(changed("palette",[state.quickOpen,state.fileIndex,state.commands,paletteQuery,paletteIndex,visible]))renderPaletteResults();}
-function renderPaletteResults(){const items=paletteItems();paletteIndex=Math.max(0,Math.min(paletteIndex,items.length-1));$("wb-palette-results").innerHTML=items.map((item:any,index:number)=>`<button class="wb-palette-item ${index===paletteIndex?"is-selected":""}" data-palette-index="${index}" role="option" aria-selected="${index===paletteIndex}">${state.quickOpen?icon("file"):""}<span>${!state.quickOpen&&item.category?`<small>${esc(item.category)}:</small> `:""}${esc(state.quickOpen?item.name||basename(item.path):item.title||item.id)}</span><small>${esc(state.quickOpen?String(item.path).replace((state.workspace?.path||"")+"/",""):item.shortcut||"")}</small></button>`).join("")||'<div class="wb-palette-empty">No matching results</div>';$("wb-palette-count").textContent=state.quickOpen?"Files in workspace":`${items.length} commands`;$("wb-palette-results").querySelector(".is-selected")?.scrollIntoView({block:"nearest"});}
+function renderPalette(){const visible=!!state.paletteVisible,wasHidden=$("wb-palette-backdrop").hidden;$("wb-palette-backdrop").hidden=!visible;if(!visible)return;if(wasHidden){paletteQuery="";paletteIndex=0;const input=$("wb-palette-input") as HTMLInputElement;input.value="";input.placeholder=state.quickOpen?"Search files by name…":"Type a command…";$("wb-palette-kind").innerHTML=icon(state.quickOpen?"search":"command");requestAnimationFrame(()=>input.focus());}if(changed("palette",[state.quickOpen,state.fileIndex,state.commands,paletteQuery,paletteIndex,visible,document.documentElement.dataset.appearance]))renderPaletteResults();}
+function renderPaletteResults(){const items=paletteItems();paletteIndex=Math.max(0,Math.min(paletteIndex,items.length-1));$("wb-palette-results").innerHTML=items.map((item:any,index:number)=>`<button class="wb-palette-item ${index===paletteIndex?"is-selected":""}" data-palette-index="${index}" role="option" aria-selected="${index===paletteIndex}">${state.quickOpen ? fileIcon(item.path || item.name || "") : ""}<span>${!state.quickOpen&&item.category?`<small>${esc(item.category)}:</small> `:""}${esc(state.quickOpen?item.name||basename(item.path):item.title||item.id)}</span><small>${esc(state.quickOpen?String(item.path).replace((state.workspace?.path||"")+"/",""):item.shortcut||"")}</small></button>`).join("")||'<div class="wb-palette-empty">No matching results</div>';$("wb-palette-count").textContent=state.quickOpen?"Files in workspace":`${items.length} commands`;$("wb-palette-results").querySelector(".is-selected")?.scrollIntoView({block:"nearest"});}
 function choosePaletteItem(){const item=paletteItems()[paletteIndex];if(!item)return;if(state.quickOpen)emit("openFile",{path:item.path});else command(item.id);closePalette();}
 function closePalette(){state.paletteVisible=false;$("wb-palette-backdrop").hidden=true;emit("closePalette",{});focusEditor();}
 function closeSettings(){state.settingsVisible=false;$("wb-settings-backdrop").hidden=true;emit("closeSettings",{});focusEditor();}
@@ -335,17 +425,47 @@ function closeSettings(){state.settingsVisible=false;$("wb-settings-backdrop").h
 function settingInput(key:string,label:string,placeholder="",type="text",bounds?:[number,number]) {const value=state.settings?.values?.[key]??"";return `<label class="wb-setting-row"><span>${esc(label)}</span><input class="wb-text-input ${type==="number"?"wb-number-input":""}" type="${type}" data-setting="${esc(key)}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${bounds?`min="${bounds[0]}" max="${bounds[1]}" step="1"`:""}></label>`;}
 function settingToggle(key:string,label:string,detail:string) {return `<label class="wb-toggle-row"><span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span><input type="checkbox" role="switch" class="wb-switch" data-setting="${esc(key)}" ${state.settings?.values?.[key]?"checked":""}></label>`;}
 const bindingDrafts=new Map<string,string>();
+function languageToolSettings(values: AnyRecord) {
+  const rows = (state.tools || []).map((tool: AnyRecord) => {
+    const name = tool.title || tool.kind;
+    const server = tool.kind === "sourcekit" ? "sourcekit-lsp" : tool.kind;
+    const pathKey = `languageServers.${server}.path`;
+    const installing = state.settings?.installingTool;
+    const canInstall = !tool.available && ["pylsp", "gopls", "typescript-native"].includes(tool.kind);
+    return `<div class="wb-language-tool">
+      <div class="wb-tool-row">
+        <span class="wb-status-dot ${tool.available ? "" : "is-warning"}" aria-hidden="true"></span>
+        <div class="wb-tool-description">
+          <strong>${esc(name)}</strong>
+          <span title="${esc(tool.detail)}">${esc(tool.available ? "Available" : tool.detail || "Not installed")}</span>
+        </div>
+        ${canInstall ? `<button class="wb-button" data-tool-install="${esc(tool.kind)}" aria-label="Install ${esc(name)}" ${installing ? "disabled" : ""}>${installing === tool.kind ? "Installing…" : "Install"}</button>` : ""}
+      </div>
+      <div class="wb-setting-row wb-path-row"><div>
+        <input class="wb-text-input" data-setting="${esc(pathKey)}" aria-label="${esc(name)} executable path" value="${esc(values[pathKey] || "")}" placeholder="${esc(tool.path || "Automatic")}">
+        <button class="wb-icon-button" data-tool-choose="${esc(tool.kind)}" title="Choose executable" aria-label="Choose ${esc(name)} executable">${icon("folder")}</button>
+      </div></div>
+    </div>`;
+  }).join("");
+  return `<section class="wb-settings-section">
+    <div class="wb-language-tools-heading"><h3>Language Tools</h3>${button("Restart Language Services", "refresh", "woody.language.restart")}</div>
+    ${rows || '<p class="wb-help">Finding language tools…</p>'}
+  </section>`;
+}
 function renderModal(force=false) {
-  const settings=!!state.settingsVisible,tools=!!state.languageToolsVisible;
-  const wasSettingsHidden=$("wb-settings-backdrop").hidden,wasToolsHidden=$("wb-tools-backdrop").hidden;
-  $("wb-settings-backdrop").hidden=!settings;$("wb-tools-backdrop").hidden=!tools;
+  const settings = !!state.settingsVisible;
+  const settingsTab = state.settingsTab || "editor";
+  const wasSettingsHidden = $("wb-settings-backdrop").hidden;
+  $("wb-settings-backdrop").hidden = !settings;
   if(settings){
-    const data=[settingsTab,state.settings,keybindingsScope,state.tools];
+    const showingExtensions = settingsTab === "extensions";
+    const data = showingExtensions ? [settingsTab] : [settingsTab,state.settings,keybindingsScope,state.tools];
+    $("wb-settings-footer").hidden = showingExtensions;
+    const switchingTab = $("wb-settings-tabs").querySelector<HTMLElement>(".is-active")?.dataset.settingsTab !== settingsTab;
     const content=$("wb-settings-content"),focused=content.contains(document.activeElement)&&!!(document.activeElement as HTMLElement)?.matches("input,textarea");
-    if(force||(!focused&&changed("settings",data))||wasSettingsHidden){
-      if(focused&&!force&&!wasSettingsHidden)return;
-      rendered.set("settings",JSON.stringify(data));
-      $("wb-settings-tabs").innerHTML=[["editor","Editor","file"],["appearance","Appearance","settings"],["keybindings","Keybindings","keyboard"],["tools","Tools","tools"]].map(([id,label,ic])=>`<button class="${settingsTab===id?"is-active":""}" data-settings-tab="${id}">${icon(ic)}${label}</button>`).join("");
+    if (force || switchingTab || wasSettingsHidden || (!focused && changed("settings", data))) {
+      rendered.set("settings",renderSignature(data));
+      if (switchingTab) $("wb-settings-tabs").innerHTML=[["editor","Editor","file"],["appearance","Appearance","settings"],["keybindings","Keybindings","keyboard"],["tools","Tools","tools"],["extensions","Extensions","extensions"]].map(([id,label,ic])=>`<button class="${settingsTab===id?"is-active":""}" data-settings-tab="${id}">${icon(ic)}${label}</button>`).join("");
       const values=state.settings?.values||{};
       if(settingsTab==="editor")content.innerHTML=`<section class="wb-settings-section"><h3>Text and layout</h3>${settingInput("editor.fontFamily","Font family","SFMono-Regular, Menlo, monospace") }<div class="wb-setting-columns">${settingInput("editor.fontSize","Font size (px)","14","number",[8,48])}${settingInput("editor.lineHeight","Line height (px)","22","number",[10,96])}</div>${settingToggle("editor.lineWrapping","Wrap long lines","Keep long lines within the editor width.")}</section><section class="wb-settings-section"><h3>Indentation</h3>${settingInput("editor.tabSize","Tab width","4","number",[1,16])}${settingToggle("editor.indentWithTabs","Indent with tabs","Use tabs instead of spaces for indentation.")}</section><section class="wb-settings-section"><h3>Files</h3><div class="wb-setting-row"><span>Auto-save</span><button class="wb-field-select" data-menu="autosave"><span>${values["files.autoSave"]==="afterDelay"?"After one second":"Off"}</span>${icon("down")}</button></div><p class="wb-help">Auto-save applies to files that already have a location.</p></section>`;
       else if(settingsTab==="appearance")content.innerHTML=`<section class="wb-settings-section"><h3>Color theme</h3><button class="wb-field-select" data-menu="theme"><span>${esc(state.settings?.themes?.find((t:any)=>t.id===values["appearance.theme"])?.name||"One Dark Pro")}</span>${icon("down")}</button><div class="wb-button-row wb-settings-actions"><button class="wb-button" data-action="woody.theme.import">Import Theme…</button><button class="wb-button" data-action="theme.create">Create from Current…</button><button class="wb-text-button" data-action="theme.edit">Edit Theme JSON</button></div></section><section class="wb-settings-section"><h3>Preview</h3><div class="wb-theme-preview"><code><span style="color:${esc(state.theme?.syntax?.keyword||"#c678dd")}">const</span> <span style="color:${esc(state.theme?.syntax?.variable||"#e06c75")}">message</span> = <span style="color:${esc(state.theme?.syntax?.string||"#98c379")}">"Hello, Woody"</span>;</code><div class="wb-theme-swatches">${["keyword","function","string","number","type","comment"].map(token=>`<span><i style="background:${esc(state.theme?.syntax?.[token]||"#abb2bf")}"></i>${token}</span>`).join("")}</div></div><p class="wb-help">The same theme tokens style the workspace and editor. Theme changes preserve documents and undo.</p></section>`;
@@ -354,18 +474,24 @@ function renderModal(force=false) {
         const records=bindings.records || [],counts=new Map<string,number>();records.forEach((r:any)=>counts.set(r.key,(counts.get(r.key)||0)+1));
         content.innerHTML=`<section class="wb-settings-section"><div class="wb-keybindings-heading"><h3>Keyboard shortcuts</h3><button class="wb-field-select" data-menu="bindingsScope"><span>${keybindingsScope==="user"?"User":"Workspace"}</span>${icon("down")}</button></div><p class="wb-help">User → workspace → extension → default. Conditions determine which binding applies.</p><textarea id="wb-keybindings-editor" class="wb-json-editor" spellcheck="false" aria-label="Keybindings JSON">${esc(draft)}</textarea><div class="wb-button-row"><button class="wb-button wb-primary" data-action="keybindings.apply">Apply</button><button class="wb-button" data-action="keybindings.open">Apply and Open in Editor</button><span id="wb-keybindings-message" class="wb-help" role="status"></span></div></section><section class="wb-settings-section"><h3>Binding sources</h3><div class="wb-binding-list">${records.map((r:any)=>`<div class="wb-binding-record"><kbd>${esc(r.key)}</kbd><span>${esc(r.command)}${r.when||r.condition?`<small>${esc(r.when||r.condition)}</small>`:""}</span><small>${esc(r.source||"")}${r.disabled?" · disabled":""}${counts.get(r.key)!>1?" · shared":""}</small></div>`).join("")||'<p class="wb-help">Default shortcuts are available from the application menus.</p>'}</div></section>`;
         ($("wb-keybindings-editor") as HTMLTextAreaElement).addEventListener("input",event=>bindingDrafts.set(keybindingsScope,(event.target as HTMLTextAreaElement).value));
+      } else if (showingExtensions) {
+        content.innerHTML = `<section class="wb-settings-section">
+          <div class="wb-extension-toolbar">
+            <input id="wb-extension-search" class="wb-text-input" placeholder="Search installed extensions" aria-label="Search extensions" spellcheck="false" value="${esc(extensionQuery)}">
+            <button type="button" class="wb-button" data-action="woody.plugins.install" aria-label="Install Local Extension">Install Local…</button>
+          </div>
+          <div id="wb-extension-list"></div>
+        </section>`;
+        rendered.delete("extensions");
       }else{
         const paths:Array<[string,string,string,boolean]>=[["python.interpreter","Python interpreter","Project environment or python3",false],["idf.path","ESP-IDF SDK","Choose the SDK directory",true],["idf.board","OpenOCD board profile","board/esp32s3-builtin.cfg",false]];
-        const languageKeys:Record<string,string>={clangd:"clangd",sourcekit:"sourcekit-lsp",pylsp:"pylsp",gopls:"gopls","typescript-native":"typescript-native"};
-        content.innerHTML=`<section class="wb-settings-section"><h3>Language servers</h3>${(state.tools||[]).map((tool:any)=>`<label class="wb-setting-row wb-path-row"><span>${esc(tool.title||tool.kind)}</span><div><input class="wb-text-input" data-setting="languageServers.${esc(languageKeys[tool.kind]||tool.kind)}.path" value="${esc(values[`languageServers.${languageKeys[tool.kind]||tool.kind}.path`]||"")}" placeholder="${esc(tool.path||"Automatic")}"><button class="wb-icon-button" data-tool-choose="${esc(tool.kind)}" title="Choose executable" aria-label="Choose ${esc(tool.title)} executable">${icon("folder")}</button></div></label>`).join("")}<button class="wb-text-button" data-action="woody.language.tools">Show Language Tool Status</button></section><section class="wb-settings-section"><h3>Project and SDK</h3>${paths.map(([key,label,placeholder,directory])=>`<label class="wb-setting-row wb-path-row"><span>${label}</span><div><input class="wb-text-input" data-setting="${key}" value="${esc(values[key]||"")}" placeholder="${placeholder}"><button class="wb-icon-button" data-settings-browse="${key}" data-directory="${directory}" title="Choose path" aria-label="Choose ${label}">${icon("folder")}</button></div></label>`).join("")}</section><section class="wb-settings-section"><h3>Build and debug tools</h3><div class="wb-setting-columns">${["cmake","ninja","swift","go","python","tsc","clang","clang++","lldb-dap","dlv","openocd","gdb"].map(name=>settingInput(`tools.${name}`,name,"Automatic")).join("")}</div><div class="wb-button-row"><button class="wb-button" data-debugger-install="python">Install Python Debugger</button><button class="wb-button" data-debugger-install="go">Install Delve</button></div></section>`;
+        content.innerHTML=`${languageToolSettings(values)}<section class="wb-settings-section"><h3>Project and SDK</h3>${paths.map(([key,label,placeholder,directory])=>`<label class="wb-setting-row wb-path-row"><span>${label}</span><div><input class="wb-text-input" data-setting="${key}" value="${esc(values[key]||"")}" placeholder="${placeholder}"><button class="wb-icon-button" data-settings-browse="${key}" data-directory="${directory}" title="Choose path" aria-label="Choose ${label}">${icon("folder")}</button></div></label>`).join("")}</section><section class="wb-settings-section"><h3>Build and debug tools</h3><div class="wb-setting-columns">${["cmake","ninja","swift","go","python","tsc","clang","clang++","lldb-dap","dlv","openocd","gdb"].map(name=>settingInput(`tools.${name}`,name,"Automatic")).join("")}</div><div class="wb-button-row"><button class="wb-button" data-debugger-install="python">Install Python Debugger</button><button class="wb-button" data-debugger-install="go">Install Delve</button></div></section>`;
       }
+      if (wasSettingsHidden || switchingTab) content.scrollTop = 0;
       const error=state.settings?.error;$("wb-settings-message").textContent=error||"Changes save automatically. Keyboard shortcut changes require Apply.";$("wb-settings-message").classList.toggle("wb-error",!!error);
     }
+    if (showingExtensions) renderExtensions();
     if(wasSettingsHidden)requestAnimationFrame(()=>$("wb-settings-dialog").querySelector<HTMLElement>("button")?.focus());
-  }
-  if(tools&&(wasToolsHidden||changed("tools",[state.tools,state.settings?.installingTool]))){
-    $("wb-tools-list").innerHTML=(state.tools||[]).map((tool:any)=>`<div class="wb-tool-row"><span class="wb-status-dot ${tool.available?"":"is-warning"}"></span><div class="wb-tool-description"><strong>${esc(tool.title||tool.kind)}</strong><span>${esc(tool.available?tool.path||"Available":tool.detail||"Not installed")}</span></div>${!tool.available&&["pylsp","gopls","typescript-native"].includes(tool.kind)?`<button class="wb-button" data-tool-install="${esc(tool.kind)}" ${state.settings?.installingTool?"disabled":""}>${state.settings?.installingTool===tool.kind?"Installing…":"Install"}</button>`:""}<button class="wb-icon-button" data-tool-choose="${esc(tool.kind)}" title="Choose executable" aria-label="Choose executable">${icon("folder")}</button></div>`).join("")||'<p class="wb-help">Finding language tools…</p>';
-    if(wasToolsHidden)requestAnimationFrame(()=>$("wb-tools-dialog").querySelector<HTMLElement>("button")?.focus());
   }
 }
 function handleSettingChange(event:Event){const input=event.target as HTMLInputElement,key=input.dataset.setting;if(!key)return;let value:any=input.type==="checkbox"?input.checked:input.type==="number"?Number(input.value):input.value.trim();if(input.type==="number"){if(!Number.isFinite(value))return;value=Math.max(Number(input.min),Math.min(Number(input.max),value));input.value=String(value);}emit("setting",{key,value});}

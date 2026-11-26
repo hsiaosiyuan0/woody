@@ -167,7 +167,7 @@ struct SettingsPanel: View {
                 HStack {
                     Button("Check Language Tools") { Task { await model.refreshTools() } }
                     Spacer()
-                    Button("Show Tool Status") { model.settingsVisible = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { model.languageToolsVisible = true } }
+                    Button("Show Tool Status") { model.execute("woody.language.tools") }
                 }
             }
             Section("Python & ESP-IDF") {
@@ -309,58 +309,5 @@ private struct SettingsPathRow: View {
         let panel = NSOpenPanel(); panel.canChooseDirectories = directory; panel.canChooseFiles = !directory; panel.prompt = "Choose"; panel.message = title
         if !draft.isEmpty { panel.directoryURL = URL(fileURLWithPath: draft).deletingLastPathComponent() }
         if panel.runModal() == .OK, let url = panel.url { draft = url.path; save() }
-    }
-}
-
-struct LanguageToolsPanel: View {
-    @ObservedObject var model: WorkspaceModel
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Label("Language Tools", systemImage: "curlybraces").font(.system(size: 17, weight: .semibold))
-                Spacer()
-                Button { Task { await model.refreshTools() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.disabled(model.installingTool != nil)
-                if model.installingTool?.hasPrefix("debug-") == true { ProgressView().controlSize(.small); Text("Installing debugger…").font(.system(size:12)) }
-                Button("Done") { model.languageToolsVisible = false }.keyboardShortcut(.cancelAction)
-            }.padding(18)
-            Divider().overlay(model.theme.border)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(model.tools) { tool in toolRow(tool) }
-                    if model.tools.isEmpty { ProgressView("Finding language tools…").padding(20) }
-                }.padding(18)
-            }
-            Divider().overlay(model.theme.border)
-            HStack {
-                Button("Tool Paths…") { model.languageToolsVisible = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { model.settingsVisible = true } }
-                Spacer()
-                Button("Show Output") { model.panelVisible = true; model.panelTab = "Language Services"; model.output.select("Language Services"); model.languageToolsVisible = false }
-            }.padding(14)
-        }.frame(width: 710, height: 580).foregroundStyle(model.theme.foreground).background(model.theme.background)
-            .tint(model.theme.accent).preferredColorScheme(model.theme.isDark ? .dark : .light)
-            .task { await model.refreshTools() }
-    }
-    private func toolRow(_ tool: LanguageToolStatus) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label(tool.kind.title, systemImage: tool.available ? "checkmark.circle.fill" : "circle.dashed").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tool.available ? model.theme.foreground : model.theme.secondary)
-                Spacer()
-                if model.installingTool == tool.kind.rawValue { ProgressView().controlSize(.small); Text("Installing…").font(.system(size: 12)) }
-                else if [.python, .go, .typescript].contains(tool.kind) {
-                    Button(tool.available ? "Reinstall" : "Install") { model.installTool(tool.kind) }.disabled(model.installingTool != nil)
-                } else if !tool.available {
-                    Button("Choose Executable…") { choose(tool.kind) }
-                }
-            }
-            if let executable = tool.executable {
-                Text(executable.path).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).foregroundStyle(model.theme.secondary)
-            }
-            Text(tool.detail).font(.system(size: 12)).foregroundStyle(model.theme.secondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(model.theme.elevated.opacity(0.65), in: RoundedRectangle(cornerRadius: 7))
-    }
-    private func choose(_ kind: LanguageServerKind) {
-        let panel = NSOpenPanel(); panel.prompt = "Use Executable"; panel.message = kind.title
-        if panel.runModal() == .OK, let url = panel.url { model.settings.set("languageServers.\(kind.rawValue).path", value: url.path); Task { await model.refreshTools() } }
     }
 }

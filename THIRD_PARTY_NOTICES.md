@@ -7,7 +7,8 @@ Woody includes the following third-party components. Their notices are copied to
 |---|---|---|
 | CodeMirror 6, Lezer and browser support modules | Pinned in `Editor/bun.lock` | MIT; https://codemirror.net/ |
 | xterm.js and Fit addon | Pinned in `Editor/bun.lock` | MIT; https://github.com/xtermjs/xterm.js |
-| Solar Linear icons by 480 Design / Damir Tuarshe | 42 SVG subset, revision `44017167688b49109d88ae6a98979b23d8950db0` | CC BY 4.0; https://github.com/480-Design/Solar-Icon-Set |
+| Solar icons by 480 Design / Damir Tuarshe | 42 SVG subset, revision `44017167688b49109d88ae6a98979b23d8950db0` | CC BY 4.0; https://github.com/480-Design/Solar-Icon-Set |
+| VSCode Icons by the vscode-icons team and contributors | 13.0.0 | MIT theme data, CC BY-SA 4.0 icons, respective licenses for branded icons; https://github.com/vscode-icons/vscode-icons |
 | QuickJS | 2026-06-04 | MIT; https://bellard.org/quickjs/ |
 | One Dark Pro theme | Tokens and source attribution in `Extensions/woody.theme` | MIT; https://github.com/Binaryify/OneDark-Pro |
 | Native TypeScript | 7.0.2 | Apache-2.0; https://github.com/microsoft/typescript-go |
@@ -22,5 +23,9 @@ Solar's original SVGs, per-icon source URLs and SHA-256 hashes are preserved in
 `Vendor/Solar`. Embedded icons replace fixed black paint with `currentColor`;
 their geometry is unchanged. The full CC BY 4.0 license and attribution are
 included in the app's `Licenses/Solar.txt` and `Licenses/Solar-Attribution.md`.
+
+VSCode Icons artwork is bundled as original SVG files. The theme associations,
+source revision, and attribution are documented in `Vendor/VSCodeIcons`. The
+app includes the two license texts and `Licenses/VSCodeIcons-Attribution.md`.
 
 This file does not assign an open-source license to Woody's own source code.

@@ -59,7 +59,7 @@ extension WorkspaceModel {
             "problems":problems.items.map{["id":$0.id,"path":$0.url.path,"line":$0.line,"column":$0.column,"message":$0.message,"severity":$0.severity,"source":$0.source]},
             "search":["query":webSearchQuery,"searching":searching,"results":searchResults.map{["path":$0.url.path,"line":$0.line,"text":$0.text]}],
             "extensions":plugins.plugins.map{plugin in ["id":plugin.id,"name":plugin.name,"version":plugin.version,"runtime":plugin.runtime,"canUninstall":plugin.directory.path.hasPrefix(plugins.userDirectory.path+"/"),"enabled":plugin.enabled,"state":plugin.state,"error":plugin.lastError ?? "","description":plugin.manifest["description"] as? String ?? "","commands":plugins.commands.filter{$0.pluginID==plugin.id}.map{["id":$0.id,"title":$0.title]}] as [String:Any]},
-            "theme":theme.raw,"settingsVisible":settingsVisible,"languageToolsVisible":languageToolsVisible,
+            "theme":theme.raw,"settingsVisible":settingsVisible,"settingsTab":settingsTab,
             "settings":webSettings,
             "tools":tools.map{["kind":$0.kind.rawValue,"title":$0.kind.title,"available":$0.available,"path":$0.executable?.path ?? "","detail":$0.detail]},
             "serial":["enabled":isESPWorkspace,"ports":serialPorts,"selectedDevice":selectedDevice,"chip":selectedChip,"targets":idfTargets,"board":boardConfiguration,"sdk":taskService.idfRoot?.path ?? ""],
@@ -99,6 +99,7 @@ extension WorkspaceModel {
             case "command": if let id=payload["id"] as? String {execute(id,args:payload["args"])}
             case "openFile": if let path=payload["path"] as? String {openFile(URL(fileURLWithPath:path),position:(payload["line"] as? Int).map{LSPPosition(line:max(0,$0-1),character:max(0,(payload["column"] as? Int ?? 1)-1))})};paletteVisible=false
             case "activateDocument": if let doc=documents.first(where:{$0.id==payload["id"] as? String}) {activate(doc)}
+            case "reorderDocument": if let id = payload["id"] as? String { reorderDocument(id, before: payload["before"] as? String) }
             case "closeDocument": if let doc=documents.first(where:{$0.id==payload["id"] as? String}) {await close(doc)}
             case "selectTask": selectedTask=payload["id"] as? String ?? selectedTask
             case "selectLaunch": selectedLaunch=payload["id"] as? String ?? selectedLaunch
@@ -127,7 +128,11 @@ extension WorkspaceModel {
             case "documentAction": try await handleWebDocumentAction(payload)
             case "closePalette": paletteVisible=false;editor.send("focus")
             case "closeSettings": settingsVisible=false;editor.send("focus")
-            case "closeTools": languageToolsVisible=false;editor.send("focus")
+            case "setSettingsTab":
+                if let tab = payload["tab"] as? String, ["editor", "appearance", "keybindings", "tools", "extensions"].contains(tab) {
+                    settingsTab = tab
+                    if tab == "tools" { await refreshTools() }
+                }
             case "dismissError": errorMessage=nil
             case "webFocus": webFocusContext=payload["context"] as? String ?? "chrome"
             case "terminalFocus": webFocusContext="terminal"

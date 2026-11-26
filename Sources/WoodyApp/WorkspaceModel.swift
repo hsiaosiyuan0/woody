@@ -13,7 +13,7 @@ import WoodyCore
     @Published var paletteVisible = false
     @Published var quickOpen = false
     @Published var settingsVisible = false
-    @Published var languageToolsVisible = false
+    @Published var settingsTab = "editor"
     @Published var errorMessage: String?
     @Published var rootItems: [FileItem] = []
     @Published var fileIndex: [URL] = []
@@ -163,7 +163,7 @@ import WoodyCore
         taskService=TaskService(workspace:url); debugService=DebugService(taskService:taskService); configureTaskService()
         refreshFiles(); refreshTasks(); discoverPlugins(); refreshSerialPorts()
         if tasks.contains(where:{$0.id.hasPrefix("esp.")}) {refreshIDFTargets()}
-        let key="Woody.tabs."+url.path
+        let key="Woody.tabs."+root.path
         let saved=Self.isAutomated ? []:UserDefaults.standard.stringArray(forKey:key) ?? []
         for path in saved.prefix(50) where FileManager.default.fileExists(atPath:path) { openFile(URL(fileURLWithPath:path),focus:false) }
         restoreRecovery(in:url)
@@ -181,6 +181,26 @@ import WoodyCore
         Task { let files=await Task.detached(priority:.utility){FileItem.files(workspace)}.value;guard workspaceGeneration==generation else{return};fileIndex=files }
     }
     func newFile() { let doc=DocumentBuffer(); documents.append(doc); activate(doc); persistSession() }
+
+    func reorderDocument(_ id: String, before nextID: String?) {
+        guard let source = documents.firstIndex(where: { $0.id == id }) else { return }
+
+        let destination: Int
+        if let nextID {
+            guard let next = documents.firstIndex(where: { $0.id == nextID }), next != source else { return }
+            destination = source < next ? next - 1 : next
+        } else {
+            destination = documents.count - 1
+        }
+        guard source != destination else { return }
+
+        var reordered = documents
+        let moved = reordered.remove(at: source)
+        reordered.insert(moved, at: destination)
+        documents = reordered
+        persistSession()
+    }
+
     func openFile(_ url: URL, focus: Bool = true, position: LSPPosition? = nil, full: Bool = false) {
         var directory: ObjCBool=false
         if FileManager.default.fileExists(atPath:url.path,isDirectory:&directory),directory.boolValue { Task { await openWorkspace(url) }; return }

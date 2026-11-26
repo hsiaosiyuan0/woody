@@ -12,6 +12,24 @@ extension WorkspaceModel {
                 try await Task.sleep(nanoseconds:300_000_000)
                 guard let doc=activeDocument else {throw smokeError("No file is open")}
                 let original=doc.text
+                try await smokeWorkbenchSingleClicks(doc,checks:&checks)
+                try await smokeFileIconResources()
+                checks["bundledFileIcons"]=true
+                try await smokeLanguageToolsSettings()
+                checks["languageToolsInSettings"]=true
+                try await smokeExtensionsSettings()
+                checks["extensionsInSettings"]=true
+                if ProcessInfo.processInfo.arguments.contains("--smoke-workbench-only") {
+                    execute("woody.build");await currentRun?.value
+                    guard taskService.lastResult?.exitCode==0 else {throw smokeError("Workbench fixture build failed")}
+                    try await smokeNestedWorkbenchFileClicks(doc,checks:&checks)
+                    try await smokeSyntaxHighlighting(doc,checks:&checks)
+                    checks["passed"]=true;checks["scope"]="Workbench interactions and syntax highlighting"
+                    try JSONSerialization.data(withJSONObject:checks,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:reportPath),options:.atomic)
+                    print("WOODY_APP_SMOKE_PASS \(reportPath)")
+                    if !ProcessInfo.processInfo.arguments.contains("--keep-open") {NSApp.terminate(nil)}
+                    return
+                }
                 let marker="// Woody integration · 中文 🙂\n"
                 _=try await editor.call("reveal",payload:["id":doc.id,"offset":0])
                 _=try await editor.call("command",payload:["id":"woody.editor.insert","args":["text":marker]])
@@ -120,6 +138,8 @@ extension WorkspaceModel {
                 execute("woody.build");await currentRun?.value
                 guard taskService.lastResult?.exitCode==0,taskService.lastResult?.executable != nil else {throw smokeError("The App Build action produced no executable")}
                 checks["appBuildAction"]=true
+                try await smokeNestedWorkbenchFileClicks(doc,checks:&checks)
+                try await smokeSyntaxHighlighting(doc,checks:&checks)
                 try await smokeClickBreakpoint(doc,line:4)
                 try await smokeWait("Native breakpoint before debug") {self.breakpoints[url.path]==[4]}
                 guard editor.hasFocus,let debugKey=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,characters:String(UnicodeScalar(UInt32(NSF5FunctionKey))!),charactersIgnoringModifiers:String(UnicodeScalar(UInt32(NSF5FunctionKey))!),isARepeat:false,keyCode:96) else {throw smokeError("Could not post F5 to the focused editor")}
@@ -221,6 +241,345 @@ extension WorkspaceModel {
     }
     private func smokeDOM(_ script:String,arguments:[String:Any]=[:]) async throws -> Any? {
         try await editor.webView.callAsyncJavaScript(script,arguments:arguments,in:nil,contentWorld:.page)
+    }
+    private func smokeNativeWorkbenchClick(_ selector:String,focusEditor:Bool=true) async throws -> [String:Any] {
+        guard let window=editor.webView.window else {throw smokeError("No native workbench window")}
+        window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+        if focusEditor {_=try await editor.call("focus")}
+        try await Task.sleep(nanoseconds:100_000_000)
+        let geometry=try await smokeDOM(#"""
+        const target=document.querySelector(selector);
+        if(!target)throw Error('Missing click target '+selector);
+        target.scrollIntoView({block:'nearest',inline:'nearest'});
+        const events=[],controller=new AbortController();
+        for(const type of ['pointerdown','pointermove','mousedown','pointerup','mouseup','click'])document.addEventListener(type,event=>events.push({type,x:event.clientX,y:event.clientY,buttons:event.buttons,target:event.target.closest('[data-file],[data-close-document],[data-document]')?.outerHTML.slice(0,300)||event.target.id||event.target.tagName}),{capture:true,signal:controller.signal});
+        window.__woodyClickSmoke={target,events,controller};
+        const r=target.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};
+        """#,arguments:["selector":selector]) as? [String:Any] ?? [:]
+        guard let x=(geometry["x"] as? NSNumber)?.doubleValue,let y=(geometry["y"] as? NSNumber)?.doubleValue else {throw smokeError("Missing click target geometry")}
+        let view=editor.webView!,point=view.convert(NSPoint(x:x,y:view.isFlipped ? y:view.bounds.height-y),to:nil)
+        func event(_ type:NSEvent.EventType) throws -> NSEvent {
+            guard let event=NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,eventNumber:0,clickCount:1,pressure:type == .leftMouseDown ? 1:0) else {throw smokeError("Cannot create native workbench click")}
+            return event
+        }
+        window.sendEvent(try event(.leftMouseDown))
+        // Let the focus update cross the native bridge before releasing the mouse.
+        try await Task.sleep(nanoseconds:150_000_000)
+        let held=try await smokeDOM(#"""
+        const probe=window.__woodyClickSmoke;
+        return {targetPreserved:probe.target.isConnected&&probe.target===document.querySelector(selector),events:probe.events.slice()};
+        """#,arguments:["selector":selector]) as? [String:Any] ?? [:]
+        window.sendEvent(try event(.leftMouseUp))
+        try await Task.sleep(nanoseconds:100_000_000)
+        let completed=try await smokeDOM(#"""
+        const probe=window.__woodyClickSmoke;probe.controller.abort();delete window.__woodyClickSmoke;
+        return {events:probe.events,clickCount:probe.events.filter(e=>e.type==='click').length};
+        """#) as? [String:Any] ?? [:]
+        return held.merging(completed){_,new in new}
+    }
+    private func smokeWorkbenchSingleClicks(_ doc:DocumentBuffer,checks:inout [String:Any]) async throws {
+        let otherURL=root.appendingPathComponent("CMakeLists.txt").resolvingSymlinksInPath()
+        sidebar="files";sidebarVisible=true;scheduleWorkbenchUpdate()
+        let fileSelector="[data-file$=\"/CMakeLists.txt\"]"
+        do {try await smokeWait("Workbench file click target") {try await self.smokeDOM("return !!document.querySelector(selector)",arguments:["selector":fileSelector]) as? Bool==true}}
+        catch {
+            checks["singleClickSetup"]=["root":root.path,"nativeFiles":rootItems.map{ $0.url.path },"webFiles":try await smokeDOM("return [...document.querySelectorAll('[data-file]')].map(e=>e.dataset.file)") as Any]
+            throw error
+        }
+        let stable=try await smokeDOM(#"""
+        await window.woody.receive({kind:'workbench',payload:snapshot});
+        const selectors=['[data-file$="/CMakeLists.txt"]','[data-document]','#wb-project-button > span'];
+        const targets=selectors.map(selector=>document.querySelector(selector));
+        function reorder(value){return Array.isArray(value)?value.map(reorder):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).reverse().map(([key,item])=>[key,reorder(item)])):value;}
+        await window.woody.receive({kind:'workbench',payload:reorder(snapshot)});
+        return Object.fromEntries(selectors.map((selector,index)=>[selector,!!targets[index]&&targets[index]===document.querySelector(selector)]));
+        """#,arguments:["snapshot":workbenchSnapshot()]) as? [String:Bool] ?? [:]
+        checks["stableWorkbenchSnapshots"]=stable
+        guard stable.count==3,stable.values.allSatisfy({$0}) else {throw smokeError("Equivalent workbench snapshots replaced interactive elements: \(stable)")}
+        let opened=try await smokeNativeWorkbenchClick(fileSelector)
+        checks["singleClickOpenFile"]=opened
+        guard opened["targetPreserved"] as? Bool==true,opened["clickCount"] as? Int==1 else {throw smokeError("File click target was replaced between mouse down and mouse up: \(opened)")}
+        try await smokeWait("Single click opens the file") {self.activeDocument?.url==otherURL}
+        guard let other=activeDocument else {throw smokeError("Single file click did not open a document")}
+        let activated=try await smokeNativeWorkbenchClick("[data-document=\"\(doc.id)\"] .wb-tab-label")
+        checks["singleClickActivateTab"]=activated
+        guard activated["targetPreserved"] as? Bool==true,activated["clickCount"] as? Int==1 else {throw smokeError("Tab activation lost its first click: \(activated)")}
+        try await smokeWait("Single click activates the tab") {self.activeID==doc.id}
+        for (edge, order) in [("before", [other.id, doc.id]), ("after", [doc.id, other.id])] {
+            try await smokeTabDrag(other.id, onto:doc.id, edge:edge)
+            try await smokeWait("Tab drop \(edge) updates native and rendered order") {
+                guard self.documents.map(\.id) == order, self.activeID == doc.id else { return false }
+                return try await self.smokeDOM("return [...document.querySelectorAll('#wb-document-tabs [data-document]')].map(tab=>tab.dataset.document)") as? [String] == order
+            }
+        }
+        checks["tabDragReordering"]=true
+        let closed=try await smokeNativeWorkbenchClick("[data-close-document=\"\(other.id)\"]")
+        checks["singleClickCloseInactiveTab"]=closed
+        guard closed["targetPreserved"] as? Bool==true,closed["clickCount"] as? Int==1 else {throw smokeError("Tab close lost its first click: \(closed)")}
+        try await smokeWait("Single click closes the inactive tab") {!self.documents.contains{$0.id==other.id} && self.activeID==doc.id}
+        _=try await smokeNativeWorkbenchClick(fileSelector)
+        try await smokeWait("Single click reopens the file") {self.activeDocument?.url==otherURL}
+        guard let reopened=activeDocument else {throw smokeError("File did not reopen")}
+        let closedActive=try await smokeNativeWorkbenchClick("[data-close-document=\"\(reopened.id)\"]")
+        checks["singleClickCloseActiveTab"]=closedActive
+        guard closedActive["targetPreserved"] as? Bool==true,closedActive["clickCount"] as? Int==1 else {throw smokeError("Active tab close lost its first click: \(closedActive)")}
+        try await smokeWait("Single click closes the active tab") {!self.documents.contains{$0.id==reopened.id} && self.activeID==doc.id}
+    }
+    private func smokeTabDrag(_ id:String, onto targetID:String, edge:String) async throws {
+        guard let window=editor.webView.window else {throw smokeError("No native workbench window")}
+        let coordinates = try await smokeDOM(#"""
+        const tabs = [...document.querySelectorAll('#wb-document-tabs [data-document]')];
+        const source = tabs.find(tab => tab.dataset.document === id)?.querySelector('.wb-tab-label');
+        const target = tabs.find(tab => tab.dataset.document === targetID);
+        if (!source || !target) throw Error('Missing tab drag targets');
+        const start = source.getBoundingClientRect(), end = target.getBoundingClientRect();
+        source.addEventListener('pointerdown', event => { window.__woodyTabPointer = event.pointerId; }, {once: true});
+        return [start.left + start.width / 2, edge === 'before' ? end.left + 12 : end.right - 12, end.top + end.height / 2];
+        """#, arguments:["id":id, "targetID":targetID, "edge":edge]) as? [Double] ?? []
+        guard coordinates.count == 3 else {throw smokeError("Missing tab drag geometry")}
+        let view = editor.webView!
+        let y = view.isFlipped ? coordinates[2] : view.bounds.height - coordinates[2]
+        func send(_ type:NSEvent.EventType, x:Double) throws {
+            let point = view.convert(NSPoint(x:x,y:y),to:nil)
+            guard let event = NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,eventNumber:0,clickCount:1,pressure:type == .leftMouseUp ? 0:1) else {throw smokeError("Cannot create native tab drag")}
+            window.sendEvent(event)
+        }
+        try send(.leftMouseDown,x:coordinates[0])
+        defer { try? send(.leftMouseUp,x:coordinates[1]) }
+        try await Task.sleep(nanoseconds:60_000_000)
+        // Window-local NSEvents leave the system button mask clear. Supply the
+        // held-button move for the pointer that WebKit received on mouse down.
+        _ = try await smokeDOM(#"""
+        const pointerId = window.__woodyTabPointer;
+        delete window.__woodyTabPointer;
+        if (pointerId === undefined) throw Error('Missing native tab pointer down');
+        document.elementFromPoint(x,y).dispatchEvent(new PointerEvent('pointermove', {
+          pointerId, pointerType:'mouse', isPrimary:true, buttons:1, clientX:x, clientY:y, bubbles:true
+        }));
+        """#,arguments:["x":coordinates[1],"y":coordinates[2]])
+        try await smokeWait("Tab drag shows insertion marker \(edge)",timeout:2) {
+            try await self.smokeDOM(#"""
+            const marker = document.querySelector('#wb-document-tabs.is-reordering [data-drop-edge]');
+            return marker?.dataset.document === targetID && marker.dataset.dropEdge === edge;
+            """#,arguments:["targetID":targetID,"edge":edge]) as? Bool == true
+        }
+    }
+    private func smokeLanguageToolsSettings() async throws {
+        _ = try await smokeNativeWorkbenchClick(".wb-activity-button[data-action='woody.settings']",focusEditor:false)
+        try await smokeWait("Settings opens from the activity bar") {
+            self.settingsVisible && self.settingsTab == "editor"
+        }
+        _ = try await smokeNativeWorkbenchClick("#wb-settings-tabs [data-settings-tab='tools']",focusEditor:false)
+        func toolsVisible() async throws -> Bool {
+            guard settingsVisible, settingsTab == "tools" else { return false }
+            return try await smokeDOM(#"""
+            const settings = document.querySelector('#wb-settings-backdrop:not([hidden])');
+            const path = settings?.querySelector('[data-setting="languageServers.clangd.path"]');
+            const row = path?.closest('.wb-language-tool');
+            return !!row?.querySelector('.wb-tool-description')?.textContent.trim()
+              && !!row.querySelector('[data-tool-choose="clangd"]')
+              && !!settings.querySelector('[data-action="woody.language.restart"]');
+            """#) as? Bool == true
+        }
+        try await smokeWait("Language tools render inside Settings",toolsVisible)
+        _ = try await smokeNativeWorkbenchClick("#wb-settings-tabs [data-settings-tab='editor']",focusEditor:false)
+        try await smokeWait("Settings returns to Editor") { self.settingsTab == "editor" }
+        await handleWorkbenchAction("closeSettings",[:])
+        execute("woody.language.tools")
+        try await smokeWait("Language Tools command opens the Tools settings",toolsVisible)
+        await handleWorkbenchAction("closeSettings",[:])
+    }
+    private func smokeExtensionsSettings() async throws {
+        let previousPanel = (panelTab, panelVisible)
+        defer { setWorkbenchPanel(previousPanel.0, visible: previousPanel.1) }
+        execute("woody.settings")
+        try await smokeWait("Settings offers extension management") {
+            try await self.smokeDOM(#"""
+            return !!document.querySelector('#wb-settings-backdrop:not([hidden]) [data-settings-tab="extensions"]');
+            """#) as? Bool == true
+        }
+        _ = try await smokeDOM(#"""
+        document.querySelector('[data-settings-tab="extensions"]').click();
+        """#)
+        try await smokeWait("Installed extensions appear inside Settings") {
+            guard self.settingsTab == "extensions" else { return false }
+            return try await self.smokeDOM(#"""
+            const settings = document.querySelector('#wb-settings-content');
+            return !!settings.querySelector('[data-extension="woody.quickjs-tools"]')
+              && !!settings.querySelector('[data-action="woody.plugins.install"]')
+              && !document.querySelector('#wb-activitybar [data-sidebar="extensions"]');
+            """#) as? Bool == true
+        }
+        let menuOpened = try await smokeDOM(#"""
+        const search = document.getElementById('wb-extension-search');
+        search.value = 'QuickJS Editing Tools';
+        search.dispatchEvent(new Event('input', {bubbles:true}));
+        const results = [...document.querySelectorAll('#wb-extension-list [data-extension]')];
+        if (results.length !== 1 || results[0].dataset.extension !== 'woody.quickjs-tools') return false;
+        results[0].querySelector('[data-extension-menu]').click();
+        const output = [...document.querySelectorAll('#wb-menu:not([hidden]) .wb-menu-item')]
+          .find(item => item.textContent.trim() === 'Show Extension Output');
+        output?.click();
+        return !!output;
+        """#) as? Bool
+        guard menuOpened == true else { throw smokeError("Extension search or actions failed inside Settings") }
+        try await smokeWait("Extension output returns to the workbench") {
+            !self.settingsVisible && self.panelVisible && self.panelTab == "Extensions"
+        }
+    }
+    private func smokeFileIconResources() async throws {
+        try await smokeWait("File tree and editor tabs load packaged SVGs") {
+            try await self.smokeDOM(#"""
+            const expected = {
+              '[data-file$="/main.c"] img': 'file_type_c.svg',
+              '[data-file$="/CMakeLists.txt"] img': 'file_type_cmake.svg',
+              '.wb-document-tab.is-active img': 'file_type_c.svg',
+            };
+            return Object.entries(expected).every(([selector, asset]) => {
+              const icon = document.querySelector(selector);
+              return icon?.complete && icon.naturalWidth > 0 && icon.getAttribute('src') === 'vscode-icons/' + asset;
+            });
+            """#) as? Bool == true
+        }
+        execute("woody.files.quickOpen")
+        try await smokeWait("Quick Open loads the same C file icon") {
+            try await self.smokeDOM(#"""
+            const icon = document.querySelector('#wb-palette-backdrop:not([hidden]) #wb-palette-results img[src="vscode-icons/file_type_c.svg"]');
+            return !!icon?.complete && icon.naturalWidth > 0;
+            """#) as? Bool == true
+        }
+        await handleWorkbenchAction("closePalette",[:])
+    }
+    private func smokeNestedWorkbenchFileClicks(_ doc:DocumentBuffer,checks:inout [String:Any]) async throws {
+        sidebar="files";sidebarVisible=true;scheduleWorkbenchUpdate()
+        var results=[String:Any]()
+        for directory in ["/build","/build/debug"] {
+            let selector="[data-file$=\"\(directory)\"]"
+            try await smokeWait("Nested directory click target \(directory)") {try await self.smokeDOM("return !!document.querySelector(selector)",arguments:["selector":selector]) as? Bool==true}
+            let click=try await smokeNativeWorkbenchClick(selector+" .wb-tree-label",focusEditor:false)
+            results[directory]=click
+            guard click["clickCount"] as? Int==1 else {throw smokeError("Nested directory did not expand on its first click: \(click)")}
+            try await smokeWait("Nested directory expanded \(directory)") {try await self.smokeDOM("return document.querySelector(selector)?.getAttribute('aria-expanded')==='true'",arguments:["selector":selector]) as? Bool==true}
+        }
+        try await smokeWait("Build folder uses its expanded file icon") {
+            try await self.smokeDOM(#"""
+            const icon = document.querySelector('[data-file$="/build"] img[src="vscode-icons/folder_type_dist_opened.svg"]');
+            return !!icon?.complete && icon.naturalWidth > 0;
+            """#) as? Bool == true
+        }
+        for name in ["build.ninja","cmake_install.cmake","CMakeCache.txt","compile_commands.json"] {
+            let selector="[data-file$=\"/build/debug/\(name)\"] .wb-tree-label"
+            try await smokeWait("Nested file click target \(name)") {try await self.smokeDOM("return !!document.querySelector(selector)",arguments:["selector":selector]) as? Bool==true}
+            let click=try await smokeNativeWorkbenchClick(selector,focusEditor:false)
+            results[name]=click
+            checks["singleClickNestedFiles"]=results
+            guard click["targetPreserved"] as? Bool==true,click["clickCount"] as? Int==1 else {throw smokeError("Nested file lost its first click: \(name): \(click)")}
+            try await smokeWait("Native and rendered nested file opened \(name)") {
+                guard let active=self.activeDocument,active.url?.lastPathComponent==name else {return false}
+                let rendered=try await self.editor.snapshotDocument()
+                return rendered?["id"] as? String==active.id && rendered?["text"] as? String==active.text
+            }
+        }
+        let restored=try await smokeNativeWorkbenchClick("[data-file$=\"/main.c\"] .wb-tree-label",focusEditor:false)
+        guard restored["clickCount"] as? Int==1 else {throw smokeError("Returning to the source lost its first click")}
+        try await smokeWait("Source restored after nested file clicks") {self.activeID==doc.id}
+        for other in documents where other.id != doc.id {await close(other)}
+        checks["singleClickNestedFiles"]=results
+    }
+    private func smokeSyntaxHighlighting(_ source:DocumentBuffer,checks:inout [String:Any]) async throws {
+        for (name,expected) in [("CMakeLists.txt","cmake"),("module.cmake","cmake"),("CMakeCache.txt","cmake-cache"),("notes.txt","plaintext"),("settings.JSON","json"),("settings.jsonc","json")] {
+            let url=root.appendingPathComponent(name)
+            guard DocumentBuffer.language(for:url)==expected,LanguageIdentifier.forFile(url)==expected else {throw smokeError("Incorrect language detection for \(name)")}
+        }
+        let jsoncFile = FileManager.default.temporaryDirectory.appendingPathComponent("woody-smoke-\(UUID().uuidString).jsonc")
+        defer { try? FileManager.default.removeItem(at: jsoncFile) }
+        try """
+        {
+          // Editor preferences
+          "scale": -0.25,
+          "optional": null,
+        }
+        """.write(to: jsoncFile, atomically: true, encoding: .utf8)
+        let fixtures: [(path: String, language: String, tokens: [String: String])] = [
+            ("CMakeLists.txt", "cmake", ["cmake_minimum_required": "function"]),
+            ("build/debug/cmake_install.cmake", "cmake", ["set": "function"]),
+            ("build/debug/CMakeCache.txt", "cmake-cache", ["FILEPATH": "type"]),
+            (".woody/launch.json", "json", ["\"stopOnEntry\"": "variable", "false": "number", "\"internalConsole\"": "string"]),
+            ("build/debug/compile_commands.json", "json", ["\"directory\"": "variable"]),
+            ("comments.jsonc", "json", ["// Editor preferences": "comment", "-0.25": "number", "null": "number"])
+        ]
+        let syntax = theme.raw["syntax"] as? [String: String] ?? [:]
+        var cmakeResults = [String: Any](), jsonResults = [String: Any]()
+        for (path, language, tokens) in fixtures {
+            openFile(path == "comments.jsonc" ? jsoncFile : root.appendingPathComponent(path))
+            guard let doc = activeDocument, doc.language == language else { throw smokeError("Unexpected language for \(path)") }
+            if language == "cmake-cache" {
+                checks["firstScrolledFrameHighlighted"] = try await smokeCacheScrollHighlighting(doc)
+            }
+            var colors = [String: String]()
+            for (token, style) in tokens {
+                let offset = (doc.text as NSString).range(of: token).location
+                guard offset != NSNotFound, let color = syntax[style] else { throw smokeError("Missing syntax fixture token or color for \(token)") }
+                _ = try await editor.call("reveal", payload: ["id": doc.id, "offset": offset])
+                try await smokeWait("Rendered \(token) in \(path)") {
+                    let rendered = try await self.smokeDOM(#"""
+                    if (json && document.getElementById('wb-status-language').textContent.trim() !== 'JSON') return null;
+                    const probe = document.createElement('span'); probe.style.color = color; document.body.append(probe);
+                    const expected = getComputedStyle(probe).color; probe.remove();
+                    const element = [...document.querySelectorAll('.cm-content span')].find(span => span.textContent === token && getComputedStyle(span).color === expected);
+                    return element ? expected : null;
+                    """#, arguments: ["token": token, "color": color, "json": language == "json"]) as? String
+                    colors[token] = rendered
+                    return rendered != nil
+                }
+            }
+            if language == "json" { jsonResults[path] = colors }
+            else if let (token, color) = colors.first {
+                cmakeResults[path] = ["highlighted": true, "language": language, "token": token, "color": color]
+            }
+        }
+        activate(source)
+        for other in documents where other.id != source.id {await close(other)}
+        checks["cmakeSyntaxHighlighting"] = cmakeResults
+        checks["jsonSyntaxHighlighting"] = jsonResults
+    }
+    private func smokeCacheScrollHighlighting(_ doc: DocumentBuffer) async throws -> [String: Any] {
+        guard let tail = doc.text.split(separator: "\n").last(where: { $0.hasPrefix("CMAKE_") && $0.contains(":INTERNAL=") }) else {
+            throw smokeError("CMake cache is missing a final internal entry")
+        }
+        try await smokeWait("CMake cache renders its first lines before scrolling") {
+            try await self.smokeDOM("""
+            return !!document.querySelector('.cm-content[data-language="cmake-cache"] .cm-line span');
+            """) as? Bool == true
+        }
+        let result = try await smokeDOM(#"""
+        const scroller = document.querySelector('.cm-scroller');
+        const nextFrame = () => new Promise(resolve => { requestAnimationFrame(resolve); setTimeout(resolve, 25); });
+        // Allow the initial layout and focus to settle before scrolling.
+        await nextFrame();
+        await window.woody.receive({kind:'stats'});
+        const key = tail.slice(0, tail.indexOf(':'));
+        scroller.scrollTop = scroller.scrollHeight;
+        const started = performance.now();
+        let rows = [];
+        while (performance.now() - started < 1000) {
+          await nextFrame();
+          await window.woody.receive({kind:'stats'});
+          rows = [...scroller.querySelectorAll('.cm-line')];
+          const row = rows.find(line => line.textContent.startsWith(key + ':INTERNAL='));
+          if (row) {
+            return {
+              styled: [...row.querySelectorAll('span')].some(span => span.textContent === 'INTERNAL'),
+              elapsedMs: Math.round(performance.now() - started)
+            };
+          }
+        }
+        return {scrollTop:scroller.scrollTop, scrollHeight:scroller.scrollHeight, lastLines:rows.slice(-3).map(row=>row.textContent)};
+        """#, arguments: ["tail": String(tail)]) as? [String: Any] ?? [:]
+        guard result["styled"] as? Bool == true else {
+            throw smokeError("CMake cache lacked syntax highlighting when the final lines first appeared: \(result)")
+        }
+        return result
     }
     private func smokeClickBreakpoint(_ doc:DocumentBuffer,line:Int,number:Bool=false) async throws {
         _=try await editor.call("reveal",payload:["id":doc.id,"position":["line":line-1,"character":0]])

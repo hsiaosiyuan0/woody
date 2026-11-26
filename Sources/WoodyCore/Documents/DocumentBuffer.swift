@@ -104,7 +104,14 @@ public final class DocumentBuffer: Identifiable {
     }
 
     public static func language(for url: URL?) -> String {
+        switch url?.lastPathComponent.lowercased() {
+        case "cmakelists.txt": return "cmake"
+        case "cmakecache.txt": return "cmake-cache"
+        default: break
+        }
         switch url?.pathExtension.lowercased() ?? "" {
+        case "cmake": return "cmake"
+        case "json", "jsonc": return "json"
         case "c": return "c"
         case "cc", "cpp", "cxx", "h", "hpp", "hh", "mm", "m": return "cpp"
         case "swift": return "swift"
