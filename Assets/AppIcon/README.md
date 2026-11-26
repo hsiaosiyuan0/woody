@@ -1,6 +1,6 @@
 # Woody 2D cartoon icon
 
-The selected source is [woody-cowboy.png](woody-cowboy.png), generated with the built-in imagegen tool on 2026-11-26. The long face, prominent nose, slim neck, hat silhouette and warm expression respond to the supplied visual reference. The final source depicts an original matte 2D cartoon cowboy.
+The selected source is [woody-cowboy.png](woody-cowboy.png), generated with the built-in imagegen tool on 2026-11-26. The long face with a softly rounded chin, prominent nose, slim neck, hat silhouette and warm expression respond to the supplied visual reference. The final source depicts an original matte 2D cartoon cowboy.
 
 scripts/create-icon.swift exports standard macOS representations from 16px through 1024px, applying a rounded tile and transparent outer margin. The App bundle uses WoodyCowboy.icns; native startup applies it to the running Dock item.
 
@@ -11,3 +11,7 @@ scripts/create-icon.swift exports standard macOS representations from 16px throu
 ## Expression refinement prompt
 
 > Small facial-expression refinement to this original 2D cowboy app icon. Preserve the exact original character, long narrow face, prominent rounded nose, slim neck, hat, 3/4 angle, clothing, palette, outline style and square cream background. Change ONLY his expression to be sincerely warm, cute and friendly: both eyes naturally open and relaxed with similarly sized openings, soften the sharply raised eyebrow, and give him a gentle affectionate smile with a slightly upturned mouth corner. Remove the half-closed eye and sly or sarcastic expression. Do not make his face rounder or childlike; keep his distinctive adult cartoon proportions. Keep the same flat matte 2D line-and-color illustration, no realistic materials, no gloss, no 3D, no new objects, no text or watermark.
+
+## Rounded-chin refinement prompt
+
+> Precise facial-shape edit to this exact 2D cartoon cowboy app icon. Preserve the long face proportions, character identity, large rounded nose, open friendly eyes, warm smile, thin neck, hat, hair, clothing, 3/4 angle, framing, matte 2D outline style, colors and cream square background. Change ONLY the lower facial contour: the current chin is too sharp and triangular. Keep the face LONG, but give it a broad softly rounded U-shaped chin, fuller curved lower cheeks, and a smooth rounded jaw transition. No pointed tip, no triangular or V-shaped jaw, no angular bottom corners. The bottom of the face should have a gentle wide arc like an elongated oval, not a round short baby face. Slightly soften the cheek contour while retaining the long adult cartoon proportions. Everything else remains the same. No 3D, no gloss, no new objects, no text, no watermark.
