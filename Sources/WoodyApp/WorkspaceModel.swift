@@ -76,6 +76,8 @@ import WoodyCore
     var currentRun: Task<Void,Never>?
     var standaloneProcess: TaskProcess?
     var startupDone = false
+    private var pendingFileOpens: [[URL]] = []
+    private var processingFileOpens = false
     var smokeStarted = false
     var benchmarkStarted = false
     var settingsObservation: AnyCancellable?
@@ -130,10 +132,17 @@ import WoodyCore
             applyToolSettings()
             discoverPlugins()
             keyboard.start()
-            if let path = Self.argument("--workspace") ?? Self.argument("--smoke-workspace") ?? Self.argument("--benchmark-workspace") ?? UserDefaults.standard.string(forKey:"Woody.lastWorkspace"), FileManager.default.fileExists(atPath:path) { await openWorkspace(URL(fileURLWithPath:path), restoring:true) }
+            let requestedFolder = pendingFileOpens.first?.first(where: \.hasDirectoryPath)
+            let initialPath = Self.argument("--workspace") ?? Self.argument("--smoke-workspace")
+                ?? Self.argument("--benchmark-workspace") ?? requestedFolder?.path
+                ?? UserDefaults.standard.string(forKey: "Woody.lastWorkspace")
+            if let initialPath, FileManager.default.fileExists(atPath: initialPath) {
+                await openWorkspace(URL(fileURLWithPath: initialPath), restoring: true)
+            }
             if let path = Self.argument("--file") { openFile(URL(fileURLWithPath:path)) }
             await refreshTools()
             startupDone = true
+            processFileOpens()
             if editor.isReady { startSmokeIfRequested(); startBenchmarkIfRequested() }
         }
     }
@@ -145,8 +154,32 @@ import WoodyCore
     func chooseWorkspace() { let panel=NSOpenPanel(); panel.canChooseDirectories=true; panel.canChooseFiles=false; panel.prompt="Open Folder"; if panel.runModal() == .OK,let url=panel.url { Task { await openWorkspace(url) } } }
     func chooseFile() { let panel=NSOpenPanel(); panel.allowsMultipleSelection=true; if panel.runModal() == .OK { panel.urls.forEach { openFile($0) } } }
 
-    func openWorkspace(_ url: URL, restoring: Bool = false) async {
-        if workspace?.standardizedFileURL == url.standardizedFileURL { return }
+    func openFromSystem(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        pendingFileOpens.append(urls)
+        processFileOpens()
+    }
+
+    private func processFileOpens() {
+        guard startupDone, !processingFileOpens, !pendingFileOpens.isEmpty else { return }
+        processingFileOpens = true
+        Task {
+            defer { processingFileOpens = false }
+            requests: while !pendingFileOpens.isEmpty {
+                let urls = pendingFileOpens.removeFirst()
+                for folder in urls where folder.hasDirectoryPath {
+                    await openWorkspace(folder)
+                    // The user can cancel a workspace switch in the save dialog.
+                    guard workspace == folder.resolvingSymlinksInPath() else { continue requests }
+                }
+                for file in urls where !file.hasDirectoryPath { openFile(file) }
+            }
+        }
+    }
+
+    func openWorkspace(_ requestedURL: URL, restoring: Bool = false) async {
+        let url = requestedURL.resolvingSymlinksInPath()
+        if workspace == url { return }
         if !restoring, !(await canCloseWorkspace()) { return }
         changingWorkspace=true
         defer{changingWorkspace=false;scheduleWorkbenchUpdate()}
@@ -161,7 +194,7 @@ import WoodyCore
         taskRunning=false;taskState="Ready";debugState = .inactive;stackFrames=[];debugScopes=[];debugVariables=[];selectedFrame=nil;webSelectedScope=nil
         for doc in documents { editor.send("close",payload:["id":doc.id]) }
         documents=[]; activeID=nil; paneDocuments=[:]
-        workspace=url.resolvingSymlinksInPath(); settings.reload(workspace:workspace)
+        workspace=url; settings.reload(workspace:workspace)
         if !Self.isAutomated {UserDefaults.standard.set(url.path,forKey:"Woody.lastWorkspace")}
         taskService=TaskService(workspace:url); debugService=DebugService(taskService:taskService); configureTaskService()
         refreshFiles(); refreshTasks(); discoverPlugins(); refreshSerialPorts()

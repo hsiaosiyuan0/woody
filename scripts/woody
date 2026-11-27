@@ -1,0 +1,82 @@
+#!/bin/zsh -f
+set -eu
+
+usage() {
+  print -r -- 'Usage: woody [options] [folder] [file ...]
+
+  woody                  Open or focus Woody
+  woody .                Open the current folder
+  woody README.md        Open a file in the editor
+  woody . a.c b.c        Open a folder and both files
+
+  --install              Install the command in ~/.local/bin
+  -h, --help             Show this help
+  -v, --version          Show the app version
+  --                     Treat all remaining arguments as paths'
+}
+
+fail() { print -ru2 -- "woody: $1"; exit 1; }
+
+if (( $# == 1 )) && [[ $1 == -h || $1 == --help ]]; then
+  usage
+  exit 0
+fi
+
+launcher=${0:A}
+app=${launcher:h:h:h:h}
+# When invoked from a source checkout, use its packaged launcher.
+if [[ -f "${launcher:h}/build-app.sh" ]]; then
+  app="${launcher:h:h}/dist/Woody.app"
+  launcher="$app/Contents/Resources/bin/woody"
+fi
+[[ -x "$app/Contents/MacOS/Woody" && -x "$launcher" ]] ||
+  fail 'Launcher missing from Woody.app. Build or reinstall Woody first.'
+
+if (( $# == 1 )); then
+  case $1 in
+    --install)
+      bin_dir="$HOME/.local/bin"
+      target="$bin_dir/woody"
+      /bin/mkdir -p "$bin_dir"
+      if [[ ! "$target" -ef "$launcher" ]]; then
+        if [[ -L "$target" && $(/usr/bin/readlink "$target") == */Contents/Resources/bin/woody ]]; then
+          /bin/ln -shf "$launcher" "$target"
+        elif [[ -e "$target" || -L "$target" ]]; then
+          fail "$target already exists. Move it before installing Woody."
+        else
+          /bin/ln -s "$launcher" "$target"
+        fi
+      fi
+      print -r -- "Installed $target"
+      if (( ! ${path[(Ie)$bin_dir]} )); then
+        print -r -- 'If your shell cannot find woody, add this to your shell profile: export PATH="$HOME/.local/bin:$PATH"'
+      fi
+      exit 0 ;;
+    -v|--version) exec "$app/Contents/MacOS/Woody" --version ;;
+  esac
+fi
+
+folder=''
+files=()
+parse_options=1
+for arg in "$@"; do
+  if (( parse_options )); then
+    case $arg in
+      --) parse_options=0; continue ;;
+      -*) fail "Unknown option '$arg'. Use woody --help for usage." ;;
+    esac
+  fi
+  [[ -n "$arg" ]] || fail 'Expected a file or folder path.'
+  [[ "$arg" == /* ]] || arg="$PWD/$arg"
+  if [[ -d "$arg" ]]; then
+    [[ -z "$folder" ]] || fail 'Open one workspace folder at a time.'
+    folder="$arg"
+  elif [[ -f "$arg" ]]; then
+    files+=("$arg")
+  else
+    fail "No such file or folder: $arg"
+  fi
+done
+
+if [[ -n "$folder" ]]; then files=("$folder" "${files[@]}"); fi
+exec /usr/bin/open -a "$app" "${files[@]}"

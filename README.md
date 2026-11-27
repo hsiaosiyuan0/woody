@@ -39,6 +39,18 @@ open dist/Woody.app
 
 The first build installs editor dependencies and fetches native TypeScript if needed. QuickJS ships in the repository. For a development build, replace `release` with `debug`.
 
+### Open Woody from the terminal
+
+In Woody, press `⌘⇧P` and run **Install 'woody' Command in PATH**. This links the launcher to `~/.local/bin/woody`. Run the command again if you move `Woody.app`. If your shell cannot find `woody`, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile.
+
+```sh
+woody                      # Open or focus the app
+woody .                    # Open the current folder as a workspace
+woody README.md "notes/Release plan.md"
+```
+
+You can pass one folder and several existing files together. For example, `woody . README.md` opens the project and selects its README in the same window.
+
 ## Add a command of your own
 
 Suppose you keep turning development notes into checklists. Open this repository in your coding assistant and give it a task.

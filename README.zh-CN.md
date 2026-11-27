@@ -39,6 +39,18 @@ open dist/Woody.app
 
 首次构建会安装编辑器依赖，并按需下载原生 TypeScript。QuickJS 源码随仓库提供。开发构建可将 `release` 换成 `debug`。
 
+### 从终端打开 Woody
+
+在 Woody 里按 `⌘⇧P`，运行 **Install 'woody' Command in PATH**，就会在 `~/.local/bin/woody` 创建命令链接。移动 `Woody.app` 后，再运行一次即可更新链接。如果终端找不到 `woody`，把 `export PATH="$HOME/.local/bin:$PATH"` 加到 shell 配置文件里。
+
+```sh
+woody                      # 打开 Woody，或把已有窗口切到前台
+woody .                    # 把当前目录作为项目打开
+woody README.md "笔记/发布计划.md"
+```
+
+也可以一起传入一个目录和多个已有文件。例如，`woody . README.md` 会打开当前项目，并在同一窗口选中它的 README。
+
 ## 给自己的 Woody 加个功能
 
 假设你经常把几行开发笔记整理成待办清单。用喜欢的编程助手打开这个仓库，就可以这样跟 LLM 说。

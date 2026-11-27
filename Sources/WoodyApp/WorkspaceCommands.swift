@@ -11,6 +11,7 @@ extension WorkspaceModel {
 
     var commands: [AppCommand] {
         var commands:[AppCommand]=[
+            .init(id: "woody.shell.install", title: "Install 'woody' Command in PATH", category: "Shell Command"),
             .init(id:"woody.file.open",title:"Open File…",category:"File",shortcut:"⌘O"),.init(id:"woody.workspace.open",title:"Open Folder…",category:"File",shortcut:"⌘⇧O"),.init(id:"woody.file.new",title:"New File",category:"File",shortcut:"⌘N"),.init(id:"woody.file.save",title:"Save",category:"File",shortcut:"⌘S"),.init(id:"woody.file.saveAll",title:"Save All",category:"File"),.init(id:"woody.file.saveAs",title:"Save As…",category:"File",shortcut:"⌘⇧S"),
             .init(id:"woody.editor.find",title:"Find / Replace",category:"Editor",shortcut:"⌘F"),.init(id:"woody.editor.gotoLine",title:"Go to Line…",category:"Editor",shortcut:"⌃G"),.init(id:"woody.editor.format",title:"Format Document",category:"Editor",shortcut:"⇧⌥F"),.init(id:"woody.editor.definition",title:"Go to Definition",category:"Editor",shortcut:"F12"),.init(id:"woody.editor.rename",title:"Rename Symbol…",category:"Editor",shortcut:"F2"),.init(id:"woody.editor.references",title:"Find References",category:"Editor"),.init(id:"woody.editor.comment",title:"Toggle Line Comment",category:"Editor",shortcut:"⌘/"),.init(id:"woody.editor.complete",title:"Show Completions",category:"Editor",shortcut:"⌃Space"),.init(id:"woody.editor.split",title:"Toggle Split Editor",category:"View",shortcut:"⌘\\"),.init(id:"woody.editor.openFull",title:"Open Full File for Editing",category:"Editor"),
             .init(id:"woody.build",title:"Build Selected Target",category:"Build",shortcut:"⌘B"),.init(id:"woody.run",title:"Build and Run",category:"Build"),.init(id:"woody.task.cancel",title:"Cancel Running Task",category:"Build"),.init(id:"woody.debug.start",title:debugState == .stopped ? "Continue Debugging":"Start Debugging",category:"Debug",shortcut:"F5"),.init(id:"woody.debug.stop",title:"Stop Debugging",category:"Debug",shortcut:"⇧F5"),.init(id:"woody.debug.pause",title:"Pause Debugger",category:"Debug"),.init(id:"woody.debug.next",title:"Step Over",category:"Debug",shortcut:"F10"),.init(id:"woody.debug.stepIn",title:"Step Into",category:"Debug",shortcut:"F11"),.init(id:"woody.debug.stepOut",title:"Step Out",category:"Debug",shortcut:"⇧F11"),
@@ -27,6 +28,7 @@ extension WorkspaceModel {
     func execute(_ command: String, args: Any? = nil) {
         paletteVisible=false
         switch command {
+        case "woody.shell.install": Task { await installShellCommand() }
         case "woody.file.open": chooseFile()
         case "woody.workspace.open": chooseWorkspace()
         case "woody.file.new": newFile()
@@ -94,6 +96,19 @@ extension WorkspaceModel {
         default: Task { do { let result=try await plugins.execute(command:command,arguments:args,workspace:root); if !(result is NSNull) { appendOutput("Extensions","\(result)\n") } } catch { report(error) } }
         }
     }
+    private func installShellCommand() async {
+        guard let resources = Bundle.main.resourceURL else { return }
+        let launcher = resources.appendingPathComponent("bin/woody")
+        do {
+            let result = try await TaskProcess().run(.init(executable: launcher.path, arguments: ["--install"], directory: resources))
+            let alert = NSAlert()
+            alert.messageText = result.exitCode == 0 ? "Shell command installed" : "Couldn’t install the shell command"
+            alert.informativeText = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let window = NSApp.mainWindow { _ = await alert.beginSheetModal(for: window) }
+            else { alert.runModal() }
+        } catch { report(error) }
+    }
+
     func openConfiguration(_ url: URL, template: [String:Any]) {
         do { try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true); if !FileManager.default.fileExists(atPath:url.path) { try JSONSerialization.data(withJSONObject:template,options:[.prettyPrinted,.sortedKeys]).write(to:url,options:.atomic) }; openFile(url) } catch { report(error) }
     }

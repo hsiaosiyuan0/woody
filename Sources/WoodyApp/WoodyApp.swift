@@ -13,19 +13,16 @@ import SwiftUI
 }
 
 @MainActor final class WoodyAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    var model: WorkspaceModel!
+    lazy var model = WorkspaceModel()
     var window: NSWindow!
     var allowingClose=false
     var quitting=false
-    var pendingFiles:[String]=[]
-    var processingFiles=false
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let iconFile = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
            let url = Bundle.main.url(forResource: iconFile, withExtension: nil),
            let icon = NSImage(contentsOf: url) {
             NSApp.applicationIconImage = icon
         }
-        model=WorkspaceModel()
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:1440,height:960),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.title="Woody"
         window.titleVisibility = .hidden
@@ -41,11 +38,22 @@ import SwiftUI
         installMenu()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
-        flushFiles()
     }
-    func application(_ sender:NSApplication,openFiles filenames:[String]) {pendingFiles+=filenames;flushFiles();sender.reply(toOpenOrPrint:.success)}
-    func flushFiles(){guard model != nil,!processingFiles,!pendingFiles.isEmpty else{return};processingFiles=true;Task{while !model.startupDone{try? await Task.sleep(nanoseconds:20_000_000)};let files=pendingFiles;pendingFiles.removeAll();processingFiles=false;for path in files{model.openFile(URL(fileURLWithPath:path))}}}
-    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{window?.makeKeyAndOrderFront(nil);return true}
+    func application(_ sender: NSApplication, openFiles filenames: [String]) {
+        model.openFromSystem(filenames.map { URL(fileURLWithPath: $0) })
+        showWindow()
+        sender.reply(toOpenOrPrint: .success)
+    }
+
+    private func showWindow() {
+        if window?.isMiniaturized == true { window.deminiaturize(nil) }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return true
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{false}
     func windowShouldClose(_ sender:NSWindow)->Bool{
         if allowingClose{return true}
