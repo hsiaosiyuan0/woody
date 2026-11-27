@@ -33,6 +33,25 @@ extension WorkspaceModel {
         }
     }
     var isESPWorkspace:Bool {tasks.contains{$0.id.hasPrefix("esp.")} }
+    private func visibleBarItems(commands: [AppCommand]) -> [PluginBarItem] {
+        let items = plugins.barItems(in: root)
+        guard !items.isEmpty else { return [] }
+        let context = commandContext(focus: webFocusContext == "bar" ? focusBeforeBar : webFocusContext)
+        func matches(_ condition: String?) -> Bool {
+            condition.map { WhenExpression.evaluate($0, context: context) } ?? true
+        }
+        return items.compactMap { declaration in
+            guard declaration.visible, matches(declaration.when) else { return nil }
+            var item = declaration
+            if !item.command.isEmpty {
+                guard let command = commands.first(where: { $0.id == item.command }) else { return nil }
+                if item.title.isEmpty { item.title = command.title }
+                item.enabled = item.enabled && matches(plugins.commands.first(where: { $0.id == item.command })?.when)
+            }
+            return item
+        }
+    }
+
     func workbenchSnapshot() -> [String:Any] {
         if webSettingsDirty {
             webSettingsCache=["values":settings.values,"themes":settings.themes.map{["id":$0.id,"name":$0.name]},"keybindings":webKeybindings()]
@@ -48,12 +67,19 @@ extension WorkspaceModel {
             }
             return value
         }
+        let commands = self.commands
+        let bars: [[String: Any]] = visibleBarItems(commands: commands).map { item in
+            ["id": item.key.id, "pluginID": item.key.pluginID, "location": item.key.location,
+             "alignment": item.alignment, "title": item.title, "tooltip": item.tooltip,
+             "icon": item.icon, "command": item.command, "enabled": item.enabled]
+        }
         var state:[String:Any]=[
+            "barItems": bars,
             "workspace":["path":workspace?.path ?? "","name":workspace?.lastPathComponent ?? "Woody"],
-            "documents":documents.map{doc in ["id":doc.id,"title":doc.title,"path":doc.url?.path ?? "","language":doc.language,"dirty":doc.isDirty,"active":doc.id==activeID,"readOnly":doc.isRangePreview,"large":doc.isLarge,"encoding":doc.encoding,"lineEnding":doc.lineEnding] as [String:Any]},
+            "documents":documents.map{doc in ["id":doc.id,"title":doc.title,"path":doc.url?.path ?? "","language":doc.language,"dirty":doc.isDirty,"active":doc.id==activeID,"readOnly":doc.isRangePreview,"large":doc.isLarge,"encoding":doc.encoding,"hasBOM":doc.hasBOM,"lineEnding":doc.lineEnding] as [String:Any]},
             "activeID":activeID ?? "","files":rootItems.map(file),"sidebar":sidebar,"sidebarVisible":sidebarVisible,
             "panel":["visible":panelVisible,"tab":panelTab,"channels":output.channels.filter{$0 != "Serial" || isESPWorkspace},"terminalState":terminal.snapshot,"terminalSession":webSelectedTerminal],
-            "tasks":tasks.map{["id":$0.id,"label":$0.label]},"selectedTask":selectedTask,"taskRunning":taskRunning,"taskState":taskState,
+            "tasks":tasks.map{["id":$0.id,"label":$0.label,"providerAction":$0.providerTask?.action ?? ""]},"selectedTask":selectedTask,"taskRunning":taskRunning,"taskState":taskState,
             "launches":launches.map{["id":$0.id,"name":$0.name]},"selectedLaunch":selectedLaunch,
             "debug":["state":debugState.rawValue,"frames":stackFrames.map{["id":$0.id,"name":$0.name,"path":$0.path ?? "","line":$0.line]},"selectedFrame":selectedFrame as Any? ?? NSNull(),"selectedScope":webSelectedScope as Any? ?? NSNull(),"scopes":debugScopes.map{["name":$0.name,"reference":$0.variablesReference]},"variables":debugVariables.map{["name":$0.name,"value":$0.value,"reference":$0.variablesReference]},"variableChildren":webVariableChildren,"breakpoints":breakpoints],
             "problems":problems.items.map{["id":$0.id,"path":$0.url.path,"line":$0.line,"column":$0.column,"message":$0.message,"severity":$0.severity,"source":$0.source]},
@@ -63,7 +89,10 @@ extension WorkspaceModel {
             "settings":webSettings,
             "tools":tools.map{["kind":$0.kind.rawValue,"title":$0.kind.title,"available":$0.available,"path":$0.executable?.path ?? "","detail":$0.detail]},
             "serial":["enabled":isESPWorkspace,"ports":serialPorts,"selectedDevice":selectedDevice,"chip":selectedChip,"targets":idfTargets,"board":boardConfiguration,"sdk":taskService.idfRoot?.path ?? ""],
-            "status":["cursor":status.cursor,"language":status.language,"service":status.service,"detail":status.detail],
+            "status":["cursor":status.cursor,"language":status.language,"service":activeDocument.flatMap { doc in
+                guard doc.url != nil, !doc.isLarge, !doc.isRangePreview, let kind = languageServiceKind(doc.language) else { return nil }
+                return status.services[kind]
+            } ?? "","detail":status.detail],
             "commands":commands.map{["id":$0.id,"title":$0.title,"category":$0.category,"shortcut":$0.shortcut]},
             "paletteVisible":paletteVisible,"quickOpen":quickOpen,"errorMessage":errorMessage ?? "","terminal":terminal.snapshot
         ]
@@ -97,6 +126,10 @@ extension WorkspaceModel {
         do {
             switch action {
             case "command": if let id=payload["id"] as? String {execute(id,args:payload["args"])}
+            case "runBarItem":
+                if let item = visibleBarItems(commands: commands).first(where: {
+                    $0.key.pluginID == payload["pluginID"] as? String && $0.key.location == payload["location"] as? String && $0.key.id == payload["id"] as? String
+                }), item.enabled, !item.command.isEmpty { execute(item.command) }
             case "openFile": if let path=payload["path"] as? String {openFile(URL(fileURLWithPath:path),position:(payload["line"] as? Int).map{LSPPosition(line:max(0,$0-1),character:max(0,(payload["column"] as? Int ?? 1)-1))})};paletteVisible=false
             case "activateDocument": if let doc=documents.first(where:{$0.id==payload["id"] as? String}) {activate(doc)}
             case "reorderDocument": if let id = payload["id"] as? String { reorderDocument(id, before: payload["before"] as? String) }
@@ -134,7 +167,10 @@ extension WorkspaceModel {
                     if tab == "tools" { await refreshTools() }
                 }
             case "dismissError": errorMessage=nil
-            case "webFocus": webFocusContext=payload["context"] as? String ?? "chrome"
+            case "webFocus":
+                let next = payload["context"] as? String ?? "chrome"
+                if next == "bar", webFocusContext != "bar" { focusBeforeBar = webFocusContext }
+                webFocusContext = next
             case "terminalFocus": webFocusContext="terminal"
             case "terminal.open":let session=payload["session"] as? String ?? "shell";if session=="shell"{terminal.ensureShell(directory:root)}
             case "terminal.select":let session=payload["session"] as? String ?? "shell";if session != "serial"{webSelectedTerminal=session;terminal.select(session)};setWorkbenchPanel(session=="serial" ? "Serial":"Terminal");if session=="shell" {terminal.ensureShell(directory:root)}

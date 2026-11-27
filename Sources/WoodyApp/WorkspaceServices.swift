@@ -260,7 +260,11 @@ extension WorkspaceModel {
         case "activePane": activePane=payload["pane"] as? Int ?? 0; if let id=payload["id"] as? String { activeID=id; status.language=activeDocument?.language ?? "plaintext" }
         case "attached": if let id=payload["id"] as? String { paneDocuments[payload["pane"] as? Int ?? 0]=id }
         case "cold": if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),!doc.isDirty { rendererDocuments.remove(id); doc.unloadIfClean(); if let url=doc.url { await languages.closeDocument(uri:url) } }
-        case "splitChanged": splitCount=payload["count"] as? Int ?? 1; activePane=payload["active"] as? Int ?? 0
+        case "splitChanged":
+            splitCount = payload["count"] as? Int ?? 1
+            activePane = payload["active"] as? Int ?? 0
+            if splitCount == 1 { paneDocuments[1] = nil }
+            paneDocuments[activePane] = payload["id"] as? String
         case "breakpoint": if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),let line=payload["line"] as? Int { toggleBreakpoint(doc,line:line) }
         case "breakpointsMoved":if let id=payload["id"] as? String,let doc=documents.first(where:{$0.id==id}),let path=doc.url?.path,let lines=payload["lines"] as? [Int],breakpoints[path] != lines {breakpoints[path]=lines;breakpointStatuses.removeValue(forKey:path);if debugService.active {syncDebugBreakpoints(path:path,lines:lines,documentID:id)}}
         case "command": if let id=payload["id"] as? String { execute(id) }
@@ -270,6 +274,9 @@ extension WorkspaceModel {
     }
     func editorRequest(_ method: String, params: [String:Any]) async throws -> Any {
         switch method {
+        case "markdown.openLink":
+            guard let id = params["id"] as? String, let raw = params["url"] as? String, let url = URL(string: raw) else { return false }
+            return try openMarkdownLink(documentID: id, url: url)
         case "clipboard.read":return NSPasteboard.general.string(forType:.string) ?? ""
         case "clipboard.write":NSPasteboard.general.clearContents();NSPasteboard.general.setString(params["text"] as? String ?? "",forType:.string);return true
         case "workspace.openExternal":if let raw=params["url"] as? String,let url=URL(string:raw,relativeTo:activeDocument?.url?.deletingLastPathComponent() ?? root) {if url.isFileURL{openFile(url);return true};if ["http","https","mailto"].contains(url.scheme ?? ""){return NSWorkspace.shared.open(url)}};return false

@@ -3,15 +3,22 @@ import "./workbench.css";
 import {solarIcon, hydrateSolarIcons, tabCloseIcon} from "./icons";
 import {fileIcon, folderIcon} from "./file-icons";
 import {installTabReordering} from "./tab-reorder";
+import {installBarItems} from "./bar-items";
 export {solarIcon as workbenchIcon} from "./icons";
 
 type AnyRecord = Record<string, any>;
-type MenuItem = {label?: string; icon?: string; shortcut?: string; detail?: string; action?: () => void; disabled?: boolean; separator?: boolean; selected?: boolean};
-type WorkbenchOptions = {emit: (action: string, payload?: any) => void};
+type MenuItem = {label?: string; icon?: string; shortcut?: string; detail?: string; action?: () => void; disabled?: boolean; separator?: boolean; selected?: boolean; key?: string; tooltip?: string; readout?: boolean};
+export type DocumentViewAction = {label: string; shortcut: string; action: () => void};
+type WorkbenchOptions = {
+  emit: (action: string, payload?: any) => void;
+  editorLayout: () => {split: boolean; previewDocument?: string};
+};
 let state: AnyRecord = {};
 let emit: WorkbenchOptions["emit"] = () => {};
+let editorLayout: WorkbenchOptions["editorLayout"];
 let initialized = false, menuAnchor: HTMLElement | null = null, restoreFocus: HTMLElement | null = null;
 let tabReordering: ReturnType<typeof installTabReordering> | undefined;
+let barItems: ReturnType<typeof installBarItems>;
 let searchDraft = "", extensionQuery = "", paletteQuery = "", paletteIndex = 0, keybindingsScope = "user";
 let lastFocus = "", sidebarWidth = 208, panelHeight = 180;
 const rendered = new Map<string, string>(), expandedDirectories = new Map<string, boolean>(), expandedVariables = new Set<number>();
@@ -37,11 +44,17 @@ function command(id: string, args?: any) { closeMenu(false);emit("command",{id,a
 function changeSidebar(id: string) {const visible=currentSidebar()===id ? !sidebarVisible():true;state.sidebar=id;state.sidebarVisible=visible;emit("setSidebar",{id,visible});renderSidebar();notifyLayout();}
 function focusEditor() {emit("focusEditor",{});}
 function setFocus(context: string) {if(context!==lastFocus){lastFocus=context;emit("webFocus",{context});}}
-function focusContext(target:HTMLElement){if(target.closest("#terminal-host,#serial-terminal-host"))return "terminal";if(target.closest("input,textarea,.cm-search,.wb-output")||target.closest("[contenteditable=true]")&&!target.closest(".cm-content"))return "input";return target.closest(".cm-editor,.cm-content")?"editor":"chrome";}
+function focusContext(target: HTMLElement) {
+  if (target.closest(".wb-bar-slot") || (target.closest("#wb-menu") && menuAnchor?.closest(".wb-bar-slot"))) return "bar";
+  if (target.closest("#terminal-host,#serial-terminal-host")) return "terminal";
+  if (target.closest("input,textarea,.cm-search,.wb-output") || (target.closest("[contenteditable=true]") && !target.closest(".cm-content"))) return "input";
+  return target.closest(".cm-editor,.cm-content") ? "editor" : "chrome";
+}
 
 export function initWorkbench(options: WorkbenchOptions) {
-  emit=options.emit;if(initialized)return;initialized=true;
+  emit=options.emit;editorLayout=options.editorLayout;if(initialized)return;initialized=true;
   hydrateSolarIcons(document);
+  barItems = installBarItems(({pluginID, id, location}) => emit("runBarItem", {pluginID, id, location}));
   tabReordering = installTabReordering($("wb-document-tabs"), (id, before) => emit("reorderDocument", {id, before}));
   document.addEventListener("click",handleClick);
   document.addEventListener("contextmenu",handleContextMenu);
@@ -71,27 +84,76 @@ export function updateWorkbench(next: AnyRecord) {
   if(next.panel)state.panel={...(previous.panel || {}),...next.panel};
   if(next.settings)state.settings={...(previous.settings || {}),...next.settings};
   if(next.panel?.outputs)for(const [channel,text] of Object.entries(next.panel.outputs))receiveWorkbenchOutput({channel,text:String(text??"")});
-  applyTheme();renderToolbar();renderTabs();renderWelcome();renderBreadcrumbs();renderSidebar();renderPanel();renderStatus();renderPalette();renderModal();renderError();prepareMenuTriggers();
+  applyTheme();renderToolbar();renderTabs();renderWelcome();renderBreadcrumbs();renderSidebar();renderPanel();renderStatus();renderPalette();renderModal();renderError();
+  if (changed("bar-items", state.barItems || [])) {
+    barItems.update(state.barItems || []);
+    if (menuAnchor?.dataset.menu === "bar-more") {
+      const anchor = menuAnchor;
+      if (anchor.hidden || anchor.closest("[hidden]")) {
+        closeMenu(false);
+        const slot = anchor.closest(".wb-bar-slot")!;
+        const fallback = slot.querySelector<HTMLButtonElement>("button.wb-bar-item:not(:disabled):not(.is-overflow)");
+        (fallback || $(slot.closest("#wb-toolbar") ? "wb-project-button" : "wb-status-language")).focus();
+      } else {
+        const key = (document.activeElement as HTMLElement)?.dataset.itemKey;
+        showMenu(anchor, barItems.overflow(anchor), undefined, undefined, key);
+      }
+    }
+  }
+  prepareMenuTriggers();
 }
 function applyTheme() {
   const theme=state.theme?.raw || state.theme || {},ui=theme.ui || {},editor=theme.editor || {};
   if(!changed("theme",theme))return;
   const values:Record<string,string>={"--wb-bg":ui["window.background"]||"#21252b","--wb-editor":editor.background||"#282c34","--wb-text":ui["text.primary"]||editor.foreground||"#abb2bf","--wb-muted":ui["text.secondary"]||"#8b929f","--wb-border":ui["border.subtle"]||"#343943","--wb-raised":ui["surface.elevated"]||"#2c313a","--wb-accent":ui.accent||"#61afef","--wb-error":ui["status.error"]||"#e06c75","--wb-success":ui["status.success"]||"#98c379","--wb-warning":ui["status.warning"]||"#e5c07b"};
+  const fallback = {keyword:"#c678dd", type:"#e5c07b", variable:"#e06c75", function:"#61afef",
+    string:"#98c379", number:"#d19a66", operator:"#56b6c2", comment:"#7f848e"};
+  for (const [key, color] of Object.entries(fallback)) values["--md-" + key] = theme.syntax?.[key] || color;
   for(const [key,value]of Object.entries(values))document.documentElement.style.setProperty(key,value);
   document.documentElement.dataset.appearance=theme.appearance || "dark";
 }
 function renderToolbar() {
-  const data=[state.workspace,state.tasks,state.selectedTask,state.taskRunning,state.debug?.state,state.launches,state.selectedLaunch];if(!changed("toolbar",data))return;
-  const tasks=state.tasks || [],selected=tasks.find((x:any)=>x.id===state.selectedTask),running=!!state.taskRunning,debugState=state.debug?.state||"inactive";
-  $("wb-project-button").innerHTML=`${icon("folder")}<span>${esc(state.workspace?.path?(state.workspace?.name||basename(state.workspace.path)):"Open Folder")}</span>${icon("down","wb-small-icon")}`;
-  $("wb-project-button").title=state.workspace?.path || "Open Folder · ⌘⇧O";
-  $("wb-task-button").innerHTML=`<span>${esc(selected?.label || "Select Build Target")}</span>${icon("down","wb-small-icon")}`;
-  $("wb-task-button").hidden=!tasks.length;$("wb-task-button").title=selected?.label || "Select a build target";
-  $("wb-build-button").innerHTML=`${icon(running?"stop":"build")}<span>${running?"Cancel":"Build"}</span>`;
-  $("wb-build-button").setAttribute("aria-label",running?"Cancel running task":"Build selected target · ⌘B");
-  ($("wb-build-button") as HTMLButtonElement).disabled=!running&&!state.selectedTask;
-  $("wb-debug-button").innerHTML=`${icon(debugState==="stopped"?"play":debugState==="running"?"pause":"debug")}<span>${debugState==="stopped"?"Continue":debugState==="running"?"Pause":"Debug"}</span>`;$("wb-debug-button").dataset.action=debugState==="running"?"woody.debug.pause":"woody.debug.start";
-  $("wb-debug-button").title=debugState==="stopped"?"Continue · F5":debugState==="running"?"Pause Debugging":"Start Debugging · F5";
+  const tasks = state.tasks || [], launches = state.launches || [];
+  const task = tasks.find((item: AnyRecord) => item.id === state.selectedTask);
+  const launch = launches.find((item: AnyRecord) => item.id === state.selectedLaunch);
+  const running = !!state.taskRunning, debugState = state.debug?.state || "inactive";
+  if (!changed("toolbar", [state.workspace, task, tasks[0]?.id, running, launch, launches.length, debugState, !!state.activeID])) return;
+
+  const path = state.workspace?.path || "";
+  const project = path ? state.workspace.name || basename(path) : "Workspace";
+  $("wb-project-name").textContent = project;
+  $("wb-project-button").title = path || "Workspace menu";
+  $("wb-project-button").setAttribute("aria-label", path ? `Workspace menu, ${project}` : "Workspace menu");
+
+  $("wb-build-group").hidden = !tasks.length && !running;
+  const build = $("wb-build-button") as HTMLButtonElement;
+  const defaultBuild = task?.providerAction === "build" && task.id === tasks[0]?.id;
+  const taskLabel = defaultBuild ? "Build" : task?.label || "Build";
+  setToolbarButton(build, running ? "stop" : "build", running ? "Cancel" : taskLabel,
+    running ? "Cancel running task" : task ? `${task.label} · ⌘B` : "Choose a build task");
+  build.disabled = !running && !task;
+  $("wb-task-button").title = task ? `Choose build task · ${task.label}` : "Choose build task";
+
+  const debug = $("wb-debug-button") as HTMLButtonElement;
+  const active = ["starting", "running", "stopped", "terminating"].includes(debugState);
+  $("wb-debug-group").hidden = !state.activeID && !tasks.length && !launches.length && !active;
+  $("wb-debug-group").classList.toggle("is-active", active);
+  debug.dataset.action = debugState === "running" ? "woody.debug.pause" : "woody.debug.start";
+  debug.disabled = debugState === "starting" || debugState === "terminating";
+  switch (debugState) {
+    case "starting": setToolbarButton(debug, "debug", "Starting…", "Starting debugger"); break;
+    case "terminating": setToolbarButton(debug, "stop", "Stopping…", "Stopping debugger"); break;
+    case "running": setToolbarButton(debug, "pause", "Pause", "Pause debugging"); break;
+    case "stopped": setToolbarButton(debug, "play", "Continue", "Continue debugging · F5"); break;
+    default: setToolbarButton(debug, "debug", "Debug", `${launch?.name || "Start Debugging"} · F5`);
+  }
+}
+function setToolbarButton(button: HTMLButtonElement, symbol: string, label: string, title: string) {
+  const glyph = button.querySelector<HTMLElement>("[data-solar-icon]")!;
+  glyph.dataset.solarIcon = symbol;
+  hydrateSolarIcons(glyph);
+  button.querySelector(".wb-toolbar-label")!.textContent = label;
+  button.title = title;
 }
 function renderTabs() {
   const documents = state.documents || [];
@@ -272,17 +334,62 @@ function paintOutput() {
   $("wb-output-empty").hidden=!!text;$("wb-output-empty").textContent=channel==="Build"?"Build output appears here. ⌘B to build the selected target.":channel==="Debug Console"?"Debugger messages and expression results appear here.":"No output in this channel.";
   paintedOutput={channel,revision,text};if(atEnd)scroll.scrollTop=scroll.scrollHeight;
 }
+const languageNames: Record<string,string> = {plaintext:"Plain Text", markdown:"Markdown", c:"C", cpp:"C++", swift:"Swift", go:"Go", python:"Python", javascript:"JavaScript", javascriptreact:"JSX", typescript:"TypeScript", typescriptreact:"TSX", json:"JSON", cmake:"CMake", "cmake-cache":"CMake Cache"};
+function fileEncoding(doc: AnyRecord) {
+  return (doc.encoding || "UTF-8") + (doc.hasBOM ? " with BOM" : "");
+}
 function renderStatus() {
-  const status=state.status || {},doc=activeDocument(),problems=state.problems || [],debugState=state.debug?.state;
-  if(!changed("status",[status,problems.length,doc?.encoding,doc?.lineEnding,state.taskRunning,state.taskState,debugState,state.settings?.values?.["appearance.theme"]]))return;
-  $("wb-statusbar").classList.toggle("is-debugging",["running","stopped"].includes(debugState));
-  const language = status.language || "plaintext";
-  const languageLabel = ({plaintext: "Plain Text", json: "JSON"} as Record<string, string>)[language] ?? language;
-  $("wb-status-language").innerHTML=`<span class="wb-status-dot ${/missing|not installed|failed/i.test(status.service||"")?"is-warning":""}"></span>${esc(languageLabel)}`;$("wb-status-language").title=status.service||"Language Tools";
-  $("wb-status-problems").innerHTML=`${icon(problems.length?"warning":"check")}<span>${problems.length?`${problems.length} problems`:"No problems"}</span>`;
-  $("wb-status-task").textContent=state.taskRunning?state.taskState||"Working…":"";
-  $("wb-status-detail").textContent=status.detail||"";$("wb-status-cursor").textContent=status.cursor||"Ln 1, Col 1";$("wb-status-encoding").textContent=doc?.encoding||"UTF-8";$("wb-status-ending").textContent=doc?.lineEnding||"LF";
-  $("wb-status-theme").textContent=state.settings?.themes?.find((t:any)=>t.id===state.settings?.values?.["appearance.theme"])?.name||state.theme?.name||"One Dark Pro";
+  const status = state.status || {}, doc = activeDocument();
+  const counts = [0, 0, 0];
+  for (const item of state.problems || []) counts[item.severity === 1 ? 0 : item.severity === 2 ? 1 : 2]++;
+  if (changed("status-problems", counts)) {
+    const button = $("wb-status-problems"), labels: string[] = [];
+    button.hidden = !counts.some(Boolean);
+    button.innerHTML = counts.map((count, index) => {
+      if (!count) return "";
+      const name = ["error", "warning", "notice"][index];
+      labels.push(`${count} ${name}${count === 1 ? "" : "s"}`);
+      return `${icon(index === 2 ? "info" : name, "wb-" + name)}<span>${count}</span>`;
+    }).join("");
+    button.title = "Open Problems · " + labels.join(", ");
+    button.setAttribute("aria-label", button.title);
+  }
+  if (!changed("status", [status, doc?.id, doc?.language, doc?.encoding, doc?.hasBOM, doc?.lineEnding, state.taskRunning, state.taskState, state.debug?.state])) return;
+  const language = doc ? languageNames[doc.language] || doc.language || "Plain Text" : "Status";
+  const warning = !!doc && /missing|not installed|failed|unavailable/i.test(status.service || "");
+  $("wb-status-language-label").textContent = language;
+  const trigger = $("wb-status-language");
+  trigger.title = warning ? status.service : (doc ? "File and workspace details" : "Workspace details");
+  trigger.setAttribute("aria-label", `${language} · ${trigger.title}`);
+  trigger.classList.toggle("is-warning", warning);
+  $("wb-status-language-warning").hidden = !warning;
+  const debug = ({running:"Debugging", stopped:"Paused", starting:"Starting debugger", terminating:"Stopping debugger"} as Record<string,string>)[state.debug?.state];
+  $("wb-status-debug").hidden = !debug;
+  $("wb-status-debug").lastElementChild!.textContent = debug || "";
+  const format = doc ? [(doc.encoding || "UTF-8") !== "UTF-8" || doc.hasBOM ? fileEncoding(doc) : "", (doc.lineEnding || "LF") !== "LF" ? doc.lineEnding : ""].filter(Boolean).join(" · ") : "";
+  const values = {"wb-status-format":format, "wb-status-task":state.taskRunning ? state.taskState || "Working…" : "",
+    "wb-status-detail":status.detail || "", "wb-status-cursor":doc ? status.cursor || "Ln 1, Col 1" : ""};
+  for (const [id, value] of Object.entries(values)) {
+    const node = $(id); node.hidden = !value; node.textContent = value;
+    if (id !== "wb-status-cursor") node.title = value;
+  }
+}
+function openStatusMenu(anchor: HTMLElement) {
+  const doc = activeDocument();
+  const theme = state.settings?.themes?.find((t: AnyRecord) => t.id === state.settings?.values?.["appearance.theme"])?.name || state.theme?.name;
+  const rows = [...(doc ? [["Encoding", fileEncoding(doc)], ["Line ending", doc.lineEnding || "LF"]] : []),
+    ...(theme ? [["Theme", theme]] : []), ...(doc && state.status?.service ? [["Language service", state.status.service]] : [])];
+  const facts = document.createElement("dl");
+  facts.className = "wb-file-facts"; facts.id = "wb-file-facts";
+  for (const [label, value] of rows) {
+    const term = document.createElement("dt"), description = document.createElement("dd");
+    term.textContent = label; description.textContent = value; facts.append(term, description);
+  }
+  showMenu(anchor, [
+    {label:"Language Tools…", icon:"tools", action:()=>command("woody.language.tools")},
+    {label:"Problems", icon:"warning", action:()=>setPanel("Problems")},
+    {label:state.panel?.visible ? "Hide Bottom Panel" : "Show Bottom Panel", icon:"panel", shortcut:"⌘J", action:()=>command("woody.panel.toggle")}
+  ], undefined, rows.length ? facts : undefined);
 }
 
 function handleClick(event: MouseEvent) {
@@ -325,9 +432,36 @@ function handleClick(event: MouseEvent) {
 }
 function openNamedMenu(anchor: HTMLElement, name: string) {
   if(!$("wb-menu").hidden&&menuAnchor===anchor){closeMenu();return;}
-  if(name==="project")showMenu(anchor,[{label:"Open Folder…",icon:"folder",shortcut:"⌘⇧O",action:()=>command("woody.workspace.open")},{label:"Open File…",icon:"file",shortcut:"⌘O",action:()=>command("woody.file.open")},{separator:true},{label:"Reveal Workspace in Finder",icon:"external",disabled:!state.workspace?.path,action:()=>emit("fileAction",{op:"reveal",path:state.workspace?.path})}]);
-  else if(name==="tasks")showMenu(anchor,(state.tasks||[]).map((task:any)=>({label:task.label,selected:task.id===state.selectedTask,action:()=>emit("selectTask",{id:task.id})})));
-  else if(name==="run")showMenu(anchor,[{label:"Build and Run",icon:"play",action:()=>command("woody.run")},{label:"Start Debugging",icon:"debug",shortcut:"F5",action:()=>command("woody.debug.start")},{separator:true},...(state.launches||[]).map((launch:any)=>({label:launch.name,selected:launch.id===state.selectedLaunch,action:()=>{emit("selectLaunch",{id:launch.id});command("woody.debug.start");}})),{separator:true},{label:"Edit Debug Configurations…",action:()=>command("woody.workspace.launch")},{label:"Edit Build Tasks…",action:()=>command("woody.workspace.tasks")}]);
+  if (name === "status") { openStatusMenu(anchor); return; }
+  if (name === "bar-more") { showMenu(anchor, barItems.overflow(anchor)); return; }
+  if (name === "project") showMenu(anchor, [
+    {label:"Open Folder…", icon:"folder", shortcut:"⌘⇧O", action:()=>command("woody.workspace.open")},
+    {label:"Open File…", icon:"file", shortcut:"⌘O", action:()=>command("woody.file.open")},
+    ...(state.workspace?.path ? [{label:"Reveal in Finder", icon:"external", action:()=>emit("fileAction",{op:"reveal",path:state.workspace.path})}] : []),
+    {separator:true},
+    {label:"Command Palette…", icon:"command", shortcut:"⌘⇧P", action:()=>command("woody.commands.showPalette")}
+  ]);
+  else if (name === "tasks") showMenu(anchor, [
+    ...(state.tasks || []).map((task: AnyRecord) => ({
+      label:task.label, selected:task.id === state.selectedTask, action:()=>emit("selectTask",{id:task.id})
+    })),
+    {separator:true},
+    {label:"Edit Build Tasks…", icon:"settings", action:()=>command("woody.workspace.tasks")}
+  ]);
+  else if (name === "run") {
+    const active = ["starting", "running", "stopped", "terminating"].includes(state.debug?.state);
+    showMenu(anchor, [
+      {label:"Build and Run", icon:"play", disabled:!state.selectedTask || state.taskRunning, action:()=>command("woody.run")},
+      ...(active ? [{label:"Stop Debugging", icon:"debugStop", shortcut:"⇧F5", disabled:state.debug.state === "terminating", action:()=>command("woody.debug.stop")}] : []),
+      {separator:true},
+      ...(state.launches || []).map((launch: AnyRecord) => ({
+        label:launch.name, selected:launch.id === state.selectedLaunch, disabled:active,
+        action:()=>command("woody.debug.start", {launchID:launch.id})
+      })),
+      {separator:true},
+      {label:"Edit Debug Configurations…", icon:"settings", action:()=>command("woody.workspace.launch")}
+    ]);
+  }
   else if(name==="launch")showMenu(anchor,[{label:"Automatic Configuration",selected:!state.selectedLaunch,action:()=>emit("selectLaunch",{id:""})},...(state.launches||[]).map((launch:any)=>({label:launch.name,selected:launch.id===state.selectedLaunch,action:()=>emit("selectLaunch",{id:launch.id})})),{separator:true},{label:"Edit launch.json…",action:()=>command("woody.workspace.launch")}]);
   else if(name==="scope")showMenu(anchor,(state.debug?.scopes||[]).map((scope:any)=>({label:scope.name,selected:(scope.variablesReference||scope.reference)===state.debug?.selectedScope,action:()=>emit("selectScope",{reference:scope.variablesReference||scope.reference})})));
   else if(name==="sidebar")showMenu(anchor,[{label:"New File",icon:"file",shortcut:"⌘N",action:()=>command("woody.file.new")},{label:"Open Folder…",icon:"folder",action:()=>command("woody.workspace.open")},{label:"Refresh",icon:"refresh",action:()=>emit("refreshWorkspace",{})},{separator:true},{label:"Hide Sidebar",action:()=>{state.sidebarVisible=false;emit("setSidebar",{id:currentSidebar(),visible:false});renderSidebar();notifyLayout();}}]);
@@ -358,6 +492,23 @@ function openExtensionMenu(anchor:HTMLElement,id:string) {
     ...(extension.canUninstall||extension.userInstalled?[{separator:true},{label:"Uninstall…",icon:"trash",action:()=>emit("extension",{op:"uninstall",id})}]:[])
   ]);
 }
+export function documentViewActions(documentID: string, language: string): DocumentViewAction[] {
+  const {split, previewDocument} = editorLayout();
+  const actions: DocumentViewAction[] = [];
+  if (language === "markdown") {
+    const visible = previewDocument === documentID;
+    actions.push({
+      label: visible ? "Hide Markdown Preview" : "Show Markdown Preview", shortcut: "⌘⇧V",
+      action: () => command("woody.editor.markdownPreview", {documentID, visible: !visible})
+    });
+  }
+  actions.push({
+    label: split ? "Close Split" : "Split Editor", shortcut: "⌘\\",
+    action: () => command("woody.editor.split", {documentID, visible: !split})
+  });
+  return actions;
+}
+
 function openDocumentMenu(tab: HTMLElement, point?: MouseEvent) {
   const id = tab.dataset.document!;
   const documents = state.documents || [];
@@ -369,6 +520,8 @@ function openDocumentMenu(tab: HTMLElement, point?: MouseEvent) {
     emit("reorderDocument", {id, before});
   };
   showMenu(tab, [
+    ...documentViewActions(id, doc.language),
+    {separator:true},
     {label:"Save",shortcut:"⌘S",action:()=>emit("documentAction",{op:"save",id})},
     {label:"Save As…",shortcut:"⌘⇧S",action:()=>emit("documentAction",{op:"saveAs",id})},
     {separator:true},
@@ -389,22 +542,62 @@ function handleContextMenu(event:MouseEvent) {
   if(target.closest(".cm-editor,.cm-tooltip,.woody-hover,.xterm,#terminal-host,#serial-terminal-host"))return;
   const tab=target.closest<HTMLElement>("[data-document]");
   if(tab){event.preventDefault();openDocumentMenu(tab,event);return;}
+  const preview = target.closest<HTMLElement>("#wb-markdown-preview");
+  if (preview && !target.closest("a[href],img") && window.getSelection()?.isCollapsed !== false) {
+    const {previewDocument} = editorLayout();
+    if (previewDocument) {
+      event.preventDefault();
+      showMenu(preview, documentViewActions(previewDocument, "markdown"), event);
+    }
+    return;
+  }
   const file=target.closest<HTMLElement>("[data-file]");
   if(file){event.preventDefault();const path=file.dataset.file!,directory=file.dataset.directory==="true";showMenu(file,[...(!directory?[{label:"Open",icon:"file",action:()=>emit("openFile",{path})},{label:"Open to the Side",icon:"split",action:()=>emit("fileAction",{op:"openToSide",path})},{separator:true}]:[{label:"New File…",icon:"plus",action:()=>promptFileName("newFile",path)},{label:"New Folder…",icon:"folder",action:()=>promptFileName("newFolder",path)},{separator:true}]),{label:"Reveal in Finder",icon:"external",action:()=>emit("fileAction",{op:"reveal",path})},{label:"Copy Path",icon:"copy",action:()=>emit("fileAction",{op:"copyPath",path})},{separator:true},{label:"Rename…",action:()=>promptFileName("rename",path)}],event);return;}
   const extension=target.closest<HTMLElement>("[data-extension]");if(extension){event.preventDefault();openExtensionMenu(extension,extension.dataset.extension!);return;}
   if(target.closest("#wb-output-container")){event.preventDefault();const selectedText=window.getSelection()?.toString()||"";showMenu($("wb-output-container"),[{label:"Copy Selection",icon:"copy",disabled:!selectedText,action:()=>emit("copyText",{text:selectedText})},{label:"Select All",shortcut:"⌘A",action:()=>{const range=document.createRange();range.selectNodeContents($("wb-output-text"));window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range);}},{separator:true},{label:"Clear Display",icon:"trash",action:()=>{receiveWorkbenchOutput({channel:currentTab(),text:""});emit("clearOutput",{channel:currentTab()});paintOutput();}},{label:"Reveal Saved Logs",icon:"folder",action:()=>emit("revealLogs",{})}],event);}
 }
-function showMenu(anchor:HTMLElement,items:MenuItem[],point?:MouseEvent) {
-  closeMenu(false);menuAnchor=anchor;anchor.setAttribute("aria-haspopup","menu");anchor.setAttribute("aria-expanded","true");restoreFocus=document.activeElement as HTMLElement;
+function showMenu(anchor:HTMLElement,items:MenuItem[],point?:MouseEvent,description?:HTMLElement,focusKey?:string) {
+  closeMenu(false);
+  const toolbar = !!anchor.closest("#wb-toolbar");
+  const status = !!anchor.closest("#wb-statusbar");
+  menuAnchor=anchor;anchor.setAttribute("aria-haspopup","menu");anchor.setAttribute("aria-expanded","true");
+  restoreFocus=toolbar || status ? anchor : document.activeElement as HTMLElement;
   const menu=$("wb-menu");menu.replaceChildren();menu.hidden=false;
+  menu.classList.toggle("wb-toolbar-menu", toolbar || status);
+  if (description) { menu.append(description); menu.setAttribute("aria-describedby", description.id); }
+  else menu.removeAttribute("aria-describedby");
+  if (toolbar || status) menu.setAttribute("aria-label", anchor.getAttribute("aria-label")!);
+  else menu.removeAttribute("aria-label");
   let count=0;
-  for(const item of items){if(item.separator){if(count && menu.lastElementChild?.tagName!=="HR")menu.append(document.createElement("hr"));continue;}count++;const row=document.createElement("button");row.type="button";row.role="menuitem";row.disabled=!!item.disabled;row.className="wb-menu-item";row.innerHTML=`<span class="wb-menu-icon">${item.selected?icon("check"):item.icon?icon(item.icon):""}</span><span class="wb-menu-label">${esc(item.label)}${item.detail?`<small>${esc(item.detail)}</small>`:""}</span>${item.shortcut?`<kbd>${esc(item.shortcut)}</kbd>`:""}`;row.onclick=()=>{closeMenu(false);item.action?.();};menu.append(row);}
+  for (const item of items) {
+    if (item.separator) {
+      if (count && menu.lastElementChild?.tagName !== "HR") menu.append(document.createElement("hr"));
+      continue;
+    }
+    count++;
+    const row = document.createElement("button");
+    row.type = "button";row.role = "menuitem";row.disabled = !!item.disabled;row.className = "wb-menu-item";
+    if (item.key) row.dataset.itemKey = item.key;
+    if (item.tooltip) row.title = item.tooltip;
+    if (item.readout) row.classList.add("wb-menu-readout");
+    if (toolbar && item.selected !== undefined) {
+      row.role = "menuitemradio";
+      row.setAttribute("aria-checked", String(item.selected));
+      row.title = item.label || "";
+    }
+    row.innerHTML=`<span class="wb-menu-icon">${item.selected?icon("check"):item.icon?icon(item.icon):""}</span><span class="wb-menu-label">${esc(item.label)}${item.detail?`<small>${esc(item.detail)}</small>`:""}</span>${item.shortcut?`<kbd>${esc(item.shortcut)}</kbd>`:""}`;
+    row.onclick = () => { closeMenu(toolbar || status); item.action?.(); };
+    menu.append(row);
+  }
   while(menu.lastElementChild?.tagName==="HR")menu.lastElementChild.remove();
   if(!count){const empty=document.createElement("span");empty.className="wb-menu-empty";empty.textContent="No options available";menu.append(empty);}
-  const bounds=anchor.getBoundingClientRect();menu.style.left="0px";menu.style.top="0px";
-  const width=menu.offsetWidth,height=menu.offsetHeight,x=point?.clientX??bounds.left,y=point?.clientY??bounds.bottom+4;
+  const group=anchor.closest(".wb-split-button");
+  const bounds=(group || anchor).getBoundingClientRect();menu.style.left="0px";menu.style.top="0px";
+  const width=menu.offsetWidth,height=menu.offsetHeight,x=point?.clientX??(group?bounds.right-width:bounds.left),y=point?.clientY??(status?bounds.top-height-4:bounds.bottom+4);
   menu.style.left=`${Math.max(6,Math.min(x,window.innerWidth-width-6))}px`;menu.style.top=`${Math.max(6,Math.min(y,window.innerHeight-height-6))}px`;
-  menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  const previous = focusKey && Array.from(menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")).find(row => row.dataset.itemKey === focusKey);
+  const first = previous || menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:not(:disabled)') || menu.querySelector<HTMLButtonElement>("button:not(:disabled)");
+  first?.focus();
 }
 function closeMenu(restore=true){if(!initialized)return;const wasOpen=!$("wb-menu").hidden;$("wb-menu").hidden=true;menuAnchor?.setAttribute("aria-expanded","false");menuAnchor=null;if(wasOpen&&restore&&restoreFocus?.isConnected)restoreFocus.focus();}
 function handleKeyDown(event:KeyboardEvent) {

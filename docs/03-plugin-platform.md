@@ -123,7 +123,7 @@ discovered → indexed → inactive → activating → active → deactivating �
     "hostVersion": "0.1.0",
     "connectionId": "connection-17",
     "positionEncoding": "utf-16",
-    "capabilities": ["commands", "documents", "tasks", "buildProviders", "debugAdapters", "views"],
+    "capabilities": ["commands", "documents", "tasks", "buildProviders", "debugAdapters", "views", "workbench"],
     "limits": {"maxMessageBytes": 1048576, "maxInFlight": 16}
   }
 }
@@ -241,6 +241,40 @@ CM language parser、theme adapter、绘制/测量扩展属于 `EditorEngine` �
 `problemMatchers` 为纯数据，每项给出 id、label 与 definition。definition 二选一：包内相对 `path` 指向相同规则结构的 JSON，或 `inline` 有界规则。首版 inline grammar 使用宿主 ICU regular expression、有限 `maxWindowLines`（1–8）及 `maxLineBytes`（不超过 1 MiB），声明 file/line/message 等 capture、行列起点与 columnEncoding。Host 在后台按有限窗口解析，不能为匹配器保留整份日志；输入超限时保留原始输出并记录未解析原因。
 
 规则文件由加载器独立校验；manifest 通过不证明其内容有效。动态 matcher 也只能提交同样的规则数据，不能在每行输出时调用 Go/JS handler。路径规范化、转 UTF-16、来源去重和 document/build version 归 ProblemsService，细节见 [构建输出设计](04-build-debug-embedded.md#4-任务状态输出与取消)。
+
+### 8.5 顶部工具栏和底部状态栏
+
+在 `woody-plugin.json` 的 `contributes.menus` 里声明条目。`toolbar` 对应顶栏，`statusBar` 对应底栏。不带 `command` 的条目只显示信息，带 `command` 的条目可以点击或用键盘执行。静态条目在发现插件时就能显示。
+
+```json
+{
+  "contributes": {
+    "commands": [{"id": "example.native.checkCompiler", "title": "Check Compiler"}],
+    "menus": [
+      {"location": "toolbar", "id": "check-compiler", "command": "example.native.checkCompiler", "icon": "tools", "when": "editorLangId == 'c'"},
+      {"location": "statusBar", "id": "compiler-version", "title": "Compiler", "alignment": "left", "order": 10, "visible": false}
+    ]
+  }
+}
+```
+
+| 字段 | 用途 |
+| --- | --- |
+| `id`、`title` | 在同一插件的同一栏内用稳定的 ID 标识条目。带命令的条目默认采用命令 ID 和命令标题，纯文本条目需要显式提供两者。 |
+| `alignment`、`order` | 可选 `left` 或 `right`，顶栏默认靠右，底栏默认靠左。同一侧按 `order` 升序排列，默认值为 0，并列时按插件和条目 ID 排序。空间不足时从该侧的更多菜单访问。 |
+| `icon`、`tooltip` | 可选。图标使用 Woody 内置 Solar 名称，例如 `folder`、`tools`、`terminal`。悬停文字适合放完整路径和版本。 |
+| `when`、`visible`、`enabled` | `when` 支持快捷键使用的上下文表达式，例如 `workspaceOpen` 和 `editorLangId == 'c'`。`visible` 和 `enabled` 默认均为 true。 |
+
+QuickJS 的命令回调可以更新已声明的条目。
+```js
+import {workbench} from "woody:host";
+
+await workbench.updateItem("statusBar", "compiler-version", {title: version, visible: true});
+```
+
+Go SDK 对应的方法是 `host.UpdateBarItem(ctx, location, id, changes)`。两种 SDK 都可更新 `title`、`tooltip`、`icon`、`visible` 和 `enabled`。更新只作用于当前工作区中该插件自己的条目。插件宿主因空闲退出时保留最后的显示值，停用插件会卸下两栏中的条目，重新启用时采用 manifest 默认值。
+
+两个可安装的示例演示了完整流程。[QuickJS 编译器版本](../SDK/Examples/native-provider) · [Go 工作区文件计数](../SDK/Examples/workspace-count)
 
 ## 9. 内置贡献分组
 

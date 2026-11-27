@@ -131,7 +131,7 @@ public enum LanguageIdentifier {
         case "js", "mjs", "cjs": return "javascript"
         case "jsx": return "javascriptreact"
         case "json", "jsonc": return "json"
-        case "md", "markdown": return "markdown"
+        case "md", "markdown", "mdown", "mkd", "mkdn": return "markdown"
         case "html", "htm": return "html"
         case "css": return "css"
         default: return "plaintext"

@@ -2,12 +2,14 @@ import {EditorState, Extension, RangeSet, StateEffect, StateField} from "@codemi
 import {EditorView, GutterMarker, ViewPlugin, gutter, keymap, lineNumbers} from "@codemirror/view";
 import {selectAll} from "@codemirror/commands";
 import {solarIcon} from "./icons";
+import type {DocumentViewAction} from "./workbench";
 
 type Theme = {appearance?: string; editor?: Record<string, string>; ui?: Record<string, string>; syntax?: Record<string, string>};
 type HoverOptions = {theme?: Theme; openLink?: (url: string) => void};
 export type BreakpointInput = number | {line: number; verified?: boolean; pending?: boolean; message?: string};
 type BreakpointRecord = {line: number; verified?: boolean; pending?: boolean; message?: string};
 export type EditorInteractionOptions = {
+  viewActions: () => DocumentViewAction[];
   command: (id: string, args?: unknown) => void | Promise<unknown>;
   clipboard: {read: () => Promise<string>; write: (text: string) => void | Promise<unknown>};
   toggleBreakpoint: (line: number) => void;
@@ -439,14 +441,15 @@ function openContextMenu(view: EditorView, x: number, y: number, line: number, o
     {label: "Format Document", key: "⇧⌥F", disabled: readOnly || composing || !languageActions, run: command("woody.editor.format")},
     {label: "Toggle Line Comment", key: "⌘/", disabled: readOnly || composing, run: command("woody.editor.comment")},
     {label: hasBreakpoint ? "Remove Breakpoint" : "Add Breakpoint", key: "F9", disabled: options.canDebug?.() === false, run: () => options.toggleBreakpoint(line)},
+    null,
+    ...options.viewActions().map(({label, shortcut, action}) => ({label, key: shortcut, run: action})),
   ];
   const close = (restoreFocus = true) => {
-    menu.remove(); document.removeEventListener("pointerdown", outside, true); document.removeEventListener("scroll", scroll, true); window.removeEventListener("resize", resized);
+    menu.remove(); document.removeEventListener("pointerdown", outside, true); document.removeEventListener("wheel", outside, true); window.removeEventListener("resize", resized);
     if (closeOpenMenu === close) { closeOpenMenu = null; menuOwner = null; }
     if (restoreFocus && view.dom.isConnected) view.focus();
   };
   const outside = (event: Event) => { if (!menu.contains(event.target as Node)) close(false); };
-  const scroll = (event: Event) => { if (!menu.contains(event.target as Node)) close(false); };
   const resized = () => close(false);
   closeOpenMenu = close;
   menuOwner = view;
@@ -480,7 +483,7 @@ function openContextMenu(view: EditorView, x: number, y: number, line: number, o
   const rect = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(6, Math.min(x, window.innerWidth - rect.width - 6))}px`;
   menu.style.top = `${Math.max(6, Math.min(y, window.innerHeight - rect.height - 6))}px`;
-  document.addEventListener("pointerdown", outside, true); document.addEventListener("scroll", scroll, true); window.addEventListener("resize", resized);
+  document.addEventListener("pointerdown", outside, true); document.addEventListener("wheel", outside, {capture: true, passive: true}); window.addEventListener("resize", resized);
   menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({preventScroll: true});
 }
 

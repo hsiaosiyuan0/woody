@@ -2,6 +2,13 @@ import AppKit
 import WoodyCore
 
 extension WorkspaceModel {
+    func commandContext(focus: String) -> [String: String] {
+        ["editorFocus": String(focus == "editor"), "inputFocus": String(focus == "input"),
+         "terminalFocus": String(focus == "terminal"), "workspaceOpen": String(workspace != nil || activeDocument != nil),
+         "debugState": debugState.rawValue, "editorLangId": activeDocument?.language ?? "plaintext",
+         "deviceConnected": String(!selectedDevice.isEmpty), "suggestVisible": "false", "paletteVisible": String(paletteVisible)]
+    }
+
     var commands: [AppCommand] {
         var commands:[AppCommand]=[
             .init(id:"woody.file.open",title:"Open File…",category:"File",shortcut:"⌘O"),.init(id:"woody.workspace.open",title:"Open Folder…",category:"File",shortcut:"⌘⇧O"),.init(id:"woody.file.new",title:"New File",category:"File",shortcut:"⌘N"),.init(id:"woody.file.save",title:"Save",category:"File",shortcut:"⌘S"),.init(id:"woody.file.saveAll",title:"Save All",category:"File"),.init(id:"woody.file.saveAs",title:"Save As…",category:"File",shortcut:"⌘⇧S"),
@@ -10,6 +17,9 @@ extension WorkspaceModel {
             .init(id:"woody.esp.configure",title:"Select ESP-IDF SDK…",category:"ESP-IDF"),.init(id:"woody.esp.flash",title:"Flash Selected Device",category:"ESP-IDF"),.init(id:"woody.esp.monitor",title:"Start Serial Monitor",category:"ESP-IDF"),.init(id:"woody.esp.menuconfig",title:"Open Menuconfig",category:"ESP-IDF"),
             .init(id:"woody.settings",title:"Settings…",category:"Woody",shortcut:"⌘,"),.init(id:"woody.theme.import",title:"Import Theme…",category:"Appearance"),.init(id:"woody.keybindings.open",title:"Edit Keyboard Shortcuts JSON",category:"Settings"),.init(id:"woody.language.tools",title:"Language Tools…",category:"Language"),.init(id:"woody.language.restart",title:"Restart Language Services",category:"Language"),.init(id:"woody.plugins.install",title:"Install Local Extension…",category:"Extensions"),.init(id:"woody.workspace.tasks",title:"Edit Tasks Configuration",category:"Build"),.init(id:"woody.workspace.launch",title:"Edit Debug Configurations",category:"Debug"),.init(id:"woody.panel.toggle",title:"Toggle Bottom Panel",category:"View",shortcut:"⌘J"),.init(id:"woody.sidebar.toggle",title:"Toggle Sidebar",category:"View"),.init(id:"woody.files.quickOpen",title:"Quick Open",category:"View",shortcut:"⌘P")
         ]
+        if activeDocument?.language == "markdown" {
+            commands.append(.init(id:"woody.editor.markdownPreview", title:"Toggle Markdown Preview", category:"View", shortcut:"⌘⇧V"))
+        }
         commands += plugins.commands.map{AppCommand(id:$0.id,title:$0.title,category:$0.category)}
         commands += tasks.map{AppCommand(id:"woody.task.run:\($0.id)",title:$0.label,category:"Tasks")}
         return commands
@@ -26,7 +36,23 @@ extension WorkspaceModel {
         case "woody.file.close": if let doc=activeDocument { Task { await close(doc) } }
         case "woody.commands.showPalette": quickOpen=false; paletteVisible=true
         case "woody.files.quickOpen": quickOpen=true; paletteVisible=true
-        case "woody.editor.split": editor.send("split")
+        case "woody.editor.split", "woody.editor.markdownPreview":
+            let options = args as? [String: Any] ?? [:]
+            if let id = options["documentID"] as? String {
+                guard let doc = documents.first(where: { $0.id == id }),
+                      command != "woody.editor.markdownPreview" || doc.language == "markdown" else { return }
+                if activeID != id {
+                    let previousPane = activePane
+                    if let pane = (0..<splitCount).first(where: { paneDocuments[$0] == id }) { activePane = pane }
+                    activate(doc)
+                    guard activeID == id else { activePane = previousPane; return }
+                }
+            }
+            if command == "woody.editor.split" {
+                editor.send("split", payload: options)
+            } else {
+                editor.send("command", payload: ["id": command, "args": options])
+            }
         case "woody.editor.format": Task { do { try await formatDocument() } catch { report(error) } }
         case "woody.editor.definition": Task { do { try await definition() } catch { report(error) } }
         case "woody.editor.rename": Task { do { try await renameSymbol() } catch { report(error) } }
@@ -36,7 +62,12 @@ extension WorkspaceModel {
         case "woody.build": runTask()
         case "woody.run": runProgram()
         case "woody.task.cancel": taskService.cancel(); standaloneProcess?.cancel()
-        case "woody.debug.start": startDebug()
+        case "woody.debug.start":
+            if let id = (args as? [String: Any])?["launchID"] as? String {
+                guard !debugService.active, launches.contains(where: { $0.id == id }) else { return }
+                selectedLaunch = id
+            }
+            startDebug()
         case "woody.debug.stop": Task { await debugService.stop() }
         case "woody.debug.pause": Task { do { try await debugService.pause() } catch { report(error) } }
         case "woody.debug.next": Task { do { try await debugService.stepOver() } catch { report(error) } }
@@ -107,7 +138,8 @@ extension WorkspaceModel {
         let prefix=(chord != nil && Date()<chordDeadline) ? chord!+" ":""
         chord=nil
         let match=prefix+key
-        let context:[String:String]=["editorFocus":String(focused),"inputFocus":String(model.webFocusContext=="input"),"workspaceOpen":String(model.workspace != nil || model.activeDocument != nil),"debugState":model.debugState.rawValue,"terminalFocus":String(model.webFocusContext=="terminal"),"suggestVisible":"false","paletteVisible":"false","editorLangId":model.activeDocument?.language ?? "plaintext","deviceConnected":String(!model.selectedDevice.isEmpty)]
+        let focus = model.webFocusContext == "editor" && !focused ? "chrome" : model.webFocusContext
+        let context = model.commandContext(focus: focus)
         let bindings=model.settings.bindings().reversed()
         var disabled=Set<String>()
         var suppressBuiltIn=false

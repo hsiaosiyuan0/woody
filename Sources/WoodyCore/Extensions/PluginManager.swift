@@ -43,6 +43,7 @@ public enum PluginError: LocalizedError {
     public var onHostRequest: ((String, [String: Any]) async throws -> Any)?
     public var onOutput: ((String, String) -> Void)?
     public var onContributionsChanged: (() -> Void)?
+    public var onBarItemsChanged: (() -> Void)?
     public var helperExecutable: URL?
     public let userDirectory: URL
 
@@ -71,6 +72,20 @@ public enum PluginError: LocalizedError {
     private var inFlight: [String: Int] = [:]
     private var discoveredDirectories: [URL] = []
     private var disabled: Set<String>
+    private var barDeclarations: [PluginBarItem] = []
+    private var barOverrides: [String: [PluginBarItem.Key: PluginBarItem]] = [:]
+
+    public func barItems(in workspace: URL) -> [PluginBarItem] {
+        let overrides = barOverrides[workspace.standardizedFileURL.path] ?? [:]
+        return barDeclarations.map { overrides[$0.key] ?? $0 }
+    }
+
+    private func clearBarOverrides(for pluginID: String, workspaceID: String? = nil) {
+        for workspace in Array(barOverrides.keys) where workspaceID == nil || workspace == workspaceID {
+            barOverrides[workspace] = barOverrides[workspace]?.filter { $0.key.pluginID != pluginID }
+        }
+        onBarItemsChanged?()
+    }
 
     public var activeProcessIDs: [Int32] { Array(Set(connections.values.compactMap(\.pid))).sorted() }
     public var activeInstanceCount: Int { instances.count }
@@ -101,6 +116,12 @@ public enum PluginError: LocalizedError {
                 } catch { onOutput?(candidate.lastPathComponent, error.localizedDescription + "\n") }
             }
         }
+        let retained = Set(plugins.compactMap { previous -> String? in
+            guard let current = found[previous.id], current.enabled, previous.directory == current.directory,
+                  NSDictionary(dictionary: previous.manifest).isEqual(to: current.manifest) else { return nil }
+            return previous.id
+        })
+        barOverrides = barOverrides.mapValues { $0.filter { retained.contains($0.key.pluginID) } }
         plugins = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         rebuildContributions()
     }
@@ -118,7 +139,7 @@ public enum PluginError: LocalizedError {
     }
 
     public func activate(id: String, workspace: URL) async throws {
-        guard let plugin = plugins.first(where: { $0.id == id }), plugin.enabled else { throw PluginError.unavailable("Extension \(id) is disabled or missing") }
+        guard let plugin = plugins.first(where: { $0.id == id }), plugin.enabled, !disabled.contains(id) else { throw PluginError.unavailable("Extension \(id) is disabled or missing") }
         if plugin.runtime == "declarative" { update(id, state: "declarative"); return }
         let activationKey = "\(id)|\(workspace.standardizedFileURL.path)"
         if let pending = activations[activationKey] { return try await pending.value }
@@ -129,6 +150,7 @@ public enum PluginError: LocalizedError {
             let key = plugin.runtime == "quickjs" ? "quickjs" : "go:\(activationKey)"
             do {
                 let connection = try await self.connection(for: plugin, key: key)
+                try Task.checkCancellation()
                 let instance = Instance(id: UUID().uuidString, pluginID: id, generation: UUID().uuidString,
                                         workspaceID: workspace.standardizedFileURL.path,
                                         root: workspace, connectionKey: key)
@@ -138,6 +160,7 @@ public enum PluginError: LocalizedError {
                 parameters["packagePath"] = plugin.directory.path
                 parameters["entry"] = (plugin.manifest["runtime"] as? [String: Any])?["entry"] ?? ""
                 _ = try await connection.request("plugin/activate", params: parameters, timeout: 15)
+                try Task.checkCancellation()
                 self.update(id, state: "active")
                 self.scheduleIdle(instance.id)
             } catch {
@@ -147,6 +170,7 @@ public enum PluginError: LocalizedError {
                 if !self.instances.values.contains(where: { $0.connectionKey == key }) { self.connections.removeValue(forKey: key)?.stop() }
                 if Task.isCancelled { self.update(id, state: self.disabled.contains(id) ? "disabled" : "inactive") }
                 else { self.update(id, state: "failed", error: error.localizedDescription) }
+                self.clearBarOverrides(for: id, workspaceID: workspace.standardizedFileURL.path)
                 throw error
             }
         }
@@ -185,8 +209,11 @@ public enum PluginError: LocalizedError {
     }
 
     public func deactivate(id: String) async {
-        for (key, task) in activations where key.hasPrefix(id + "|") { task.cancel() }
+        let pending = activations.filter { $0.key.hasPrefix(id + "|") }.map(\.value)
+        for task in pending { task.cancel() }
+        for task in pending { _ = await task.result }
         for instance in instances.values.filter({ $0.pluginID == id }) { await deactivateInstance(instance) }
+        clearBarOverrides(for: id)
     }
 
     private func deactivateInstance(_ instance: Instance) async {
@@ -236,9 +263,14 @@ public enum PluginError: LocalizedError {
     }
 
     public func shutdown() async {
+        let pending = Array(activations.values)
+        for task in pending { task.cancel() }
+        for task in pending { _ = await task.result }
         for instance in Array(instances.values) { await deactivateInstance(instance) }
         for connection in connections.values { connection.stop() }
         connections.removeAll()
+        barOverrides.removeAll()
+        onBarItemsChanged?()
     }
 
     public func documentChanged(_ summary: [String: Any]) {
@@ -259,6 +291,7 @@ public enum PluginError: LocalizedError {
         } catch {
             if case RPCError.remote(let code, _, _) = error, code == -32012 {
                 await deactivateInstance(instance)
+                clearBarOverrides(for: instance.pluginID, workspaceID: instance.workspaceID)
                 update(registration.pluginID, state: "failed", error: error.localizedDescription)
             }
             throw error
@@ -288,44 +321,57 @@ public enum PluginError: LocalizedError {
         let connection = JSONRPCProcess(configuration: RPCProcessConfiguration(executable: executable, arguments: [], workingDirectory: plugin.directory, environment: nil))
         connection.onRequest = { [weak self] method, value in
             guard let self else { throw PluginError.staleInstance }
-            return try await self.handleRequest(method, value: value)
+            return try await self.handleRequest(method, value: value, connectionKey: key)
         }
         connection.onNotification = { [weak self] method, value in
             Task { @MainActor in
                 guard let self else { return }
-                _ = try? await self.handleRequest(method, value: value)
+                _ = try? await self.handleRequest(method, value: value, connectionKey: key)
             }
         }
         connection.onStderr = { [weak self] line in Task { @MainActor in self?.onOutput?(plugin.id, line) } }
-        connection.onExit = { [weak self] code in
+        connection.onExit = { [weak self, weak connection] code in
             Task { @MainActor in
-                guard let self, self.connections[key] != nil else { return }
+                guard let self, let connection, self.connections[key] === connection else { return }
                 self.connections.removeValue(forKey: key)
                 for instance in self.instances.values.filter({ $0.connectionKey == key }) {
                     self.instances.removeValue(forKey: instance.id)
                     self.registrations = self.registrations.filter { $0.value.instanceID != instance.id }
                     self.update(instance.pluginID, state: "failed", error: "Extension host exited (\(code))")
+                    self.clearBarOverrides(for: instance.pluginID, workspaceID: instance.workspaceID)
                 }
             }
         }
         try connection.start()
         connections[key] = connection
         do {
-            let reply = try await connection.request("host/initialize", params: ["protocolVersion": "1.0", "hostVersion": "0.1.0", "positionEncoding": "utf-16", "capabilities": ["commands", "documents", "tasks", "buildProviders", "debugAdapters", "views"]], timeout: 10)
+            let reply = try await connection.request("host/initialize", params: ["protocolVersion": "1.0", "hostVersion": "0.1.0", "positionEncoding": "utf-16", "capabilities": ["commands", "documents", "tasks", "buildProviders", "debugAdapters", "views", "workbench"]], timeout: 10)
             guard let response = reply as? [String: Any], response["protocolVersion"] as? String == "1.0" else { throw PluginError.unavailable("Extension host uses an incompatible protocol") }
             try connection.notify("host/initialized")
             return connection
         } catch { connections.removeValue(forKey: key)?.stop(); throw error }
     }
 
-    private func handleRequest(_ method: String, value: Any?) async throws -> Any {
+    private func handleRequest(_ method: String, value: Any?, connectionKey: String) async throws -> Any {
         let parameters = value as? [String: Any] ?? [:]
         let context = parameters["context"] as? [String: Any] ?? parameters
         let instanceID = context["instanceId"] as? String ?? ""
-        guard let instance = instances[instanceID],
+        guard let instance = instances[instanceID], instance.connectionKey == connectionKey,
               context["generation"] as? String == instance.generation else { throw PluginError.staleInstance }
         let pluginID = instance.pluginID
         switch method {
+        case "host/workbench/updateItem":
+            guard !disabled.contains(pluginID), let id = parameters["id"] as? String,
+                  let location = parameters["location"] as? String, let patch = parameters["changes"] as? [String: Any],
+                  let base = barDeclarations.first(where: { $0.key.pluginID == pluginID && $0.key.location == location && $0.key.id == id }) else {
+                throw PluginError.unavailable("Unknown workbench item for \(pluginID)")
+            }
+            var item = barOverrides[instance.workspaceID]?[base.key] ?? base
+            try item.apply(patch)
+            barOverrides[instance.workspaceID, default: [:]][base.key] = item
+            if inFlight[instanceID, default: 0] == 0 { scheduleIdle(instanceID) }
+            onBarItemsChanged?()
+            return NSNull()
         case "host/register":
             guard let kind = parameters["kind"] as? String, let id = parameters["id"] as? String,
                   let handler = parameters["handlerId"] as? String,
@@ -371,6 +417,14 @@ public enum PluginError: LocalizedError {
                 return PluginCommand(id: id, title: title, category: command["category"] as? String ?? plugin.name, pluginID: plugin.id, when: command["when"] as? String)
             }
         }
+        var seen = Set<PluginBarItem.Key>()
+        barDeclarations = contributions("menus").compactMap { menu in
+            let id = menu["command"] as? String
+            let title = id.flatMap { id in commands.first(where: { $0.id == id })?.title }
+            guard let owner = menu["pluginID"] as? String,
+                  let item = PluginBarItem(menu, pluginID: owner, commandTitle: title), seen.insert(item.key).inserted else { return nil }
+            return item
+        }.sorted { ($0.order, $0.key.pluginID, $0.key.id) < ($1.order, $1.key.pluginID, $1.key.id) }
         onContributionsChanged?()
     }
 

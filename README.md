@@ -52,6 +52,7 @@ Install the plugin folder in **Settings → Extensions**. Select a few lines, pr
 | Workflow | In the workbench |
 | --- | --- |
 | Edit | Use completion, definitions, and diagnostics in C, C++, Swift, Go, Python, and TypeScript. Find files with <kbd>⌘P</kbd> or edit in split panes. |
+| Write Markdown | Right-click a Markdown tab or its editor and choose **Show Markdown Preview**, or press <kbd>⌘⇧V</kbd>. The preview updates as you type, including fenced code, tables, task lists, and project images. |
 | Build and debug | Press <kbd>⌘B</kbd> to build. Click beside a line number to set a breakpoint, then press <kbd>F5</kbd> to inspect the stack and variables. |
 | Use a terminal | Run an interactive zsh session alongside build logs and debugger output. |
 | Work with ESP32 | Select a chip and serial port, then build, flash, or monitor an ESP-IDF project from the sidebar. |
@@ -67,6 +68,7 @@ Press `⌘⇧O` to open a project folder, `⌘O` to open a file, `⌘P` for Quic
 - **ESP-IDF projects** can use an SDK that Woody detects locally or one you choose in **ESP-IDF → Select SDK**. Select a chip, serial port, and OpenOCD board in the sidebar to configure, build, flash, monitor, or debug a project. The integration supports menuconfig and GDB/OpenOCD. The serial monitor appears in ESP projects. Flashing requires a connected device, and hardware breakpoints require JTAG. The SDK toolchain supplies the Xtensa and RISC-V tool paths.
 - **Themes and shortcuts** live in Settings (`⌘,`). In **Appearance**, import or edit a JSON theme. In **Keybindings**, edit a binding, inspect its source and conflicts, then apply your changes. User bindings take precedence, followed by workspace bindings, plugin bindings, and defaults. Shortcuts can use `when` conditions and two-stroke sequences.
 - **Plugins** can be installed, enabled, disabled, or uninstalled in **Settings → Extensions**, where you can also run their commands. The bundled QuickJS plugin adds file headers and transforms selections. The Go plugin inserts timestamps and reports document statistics. Theme packs are declarative. [Bundled extensions](Extensions) · [QuickJS host](Runtimes/QuickJSHost/README.md)
+- **Toolbar and status bar** items can come from plugins. Declare an action or a readout on either side with `contributes.menus`, and use `when` to show it for specific files or workspace states. QuickJS and Go plugins can change the text, icon, tooltip, visibility or enabled state at runtime. [QuickJS toolbar example](SDK/Examples/native-provider) · [Go status bar example](SDK/Examples/workspace-count)
 
 User settings live in `~/Library/Application Support/Woody/User`. Workspace overrides go in `.woody/workspace.json`. Woody installs Python tools and the Python debugger in a managed directory. TypeScript reads existing types from `node_modules/@types` with automatic npm type acquisition disabled.
 

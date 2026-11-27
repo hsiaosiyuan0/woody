@@ -241,7 +241,7 @@ static void dispatch_message(const char *body, size_t length) {
     if (!JS_IsObject(parameters)) { JS_FreeValue(control, parameters); parameters = JS_NewObject(control); }
     Instance *target = NULL;
     if (method && !strcmp(method, "host/initialize")) {
-        const char *initial = "{\"protocolVersion\":\"1.0\",\"runtimeKind\":\"quickjs\",\"capabilities\":[\"commands\",\"documents\",\"tasks\",\"buildProviders\",\"debugAdapters\",\"views\"]}";
+        const char *initial = "{\"protocolVersion\":\"1.0\",\"runtimeKind\":\"quickjs\",\"capabilities\":[\"commands\",\"documents\",\"tasks\",\"buildProviders\",\"debugAdapters\",\"views\",\"workbench\"]}";
         JSValue result = JS_ParseJSON(control, initial, strlen(initial), "<initialize>");
         respond(id, result, 0, NULL);
     } else if (method && !strcmp(method, "host/initialized")) {

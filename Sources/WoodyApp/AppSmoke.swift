@@ -12,6 +12,13 @@ extension WorkspaceModel {
                 try await Task.sleep(nanoseconds:300_000_000)
                 guard let doc=activeDocument else {throw smokeError("No file is open")}
                 let original=doc.text
+                if ProcessInfo.processInfo.arguments.contains("--smoke-markdown-only") {
+                    try await smokeMarkdown(doc, output: URL(fileURLWithPath: reportPath).deletingLastPathComponent())
+                    checks = ["passed": true, "markdownPreview": true]
+                    try JSONSerialization.data(withJSONObject: checks).write(to: URL(fileURLWithPath: reportPath), options: .atomic)
+                    if !ProcessInfo.processInfo.arguments.contains("--keep-open") { NSApp.terminate(nil) }
+                    return
+                }
                 try await smokeWorkbenchSingleClicks(doc,checks:&checks)
                 try await smokeFileIconResources()
                 checks["bundledFileIcons"]=true
@@ -20,8 +27,10 @@ extension WorkspaceModel {
                 try await smokeExtensionsSettings()
                 checks["extensionsInSettings"]=true
                 if ProcessInfo.processInfo.arguments.contains("--smoke-workbench-only") {
-                    execute("woody.build");await currentRun?.value
-                    guard taskService.lastResult?.exitCode==0 else {throw smokeError("Workbench fixture build failed")}
+                    try await smokeBuildToolbar()
+                    checks["buildTaskMenuAndButton"]=true
+                    try await smokePluginBars(doc)
+                    checks["quickJSAndGoBarItems"]=true
                     try await smokeNestedWorkbenchFileClicks(doc,checks:&checks)
                     try await smokeSyntaxHighlighting(doc,checks:&checks)
                     checks["passed"]=true;checks["scope"]="Workbench interactions and syntax highlighting"
@@ -240,7 +249,14 @@ extension WorkspaceModel {
         }
     }
     private func smokeDOM(_ script:String,arguments:[String:Any]=[:]) async throws -> Any? {
-        try await editor.webView.callAsyncJavaScript(script,arguments:arguments,in:nil,contentWorld:.page)
+        do {
+            return try await editor.webView.callAsyncJavaScript(script,arguments:arguments,in:nil,contentWorld:.page)
+        } catch let error as NSError {
+            if let message = error.userInfo["WKJavaScriptExceptionMessage"] as? String {
+                throw smokeError(message)
+            }
+            throw error
+        }
     }
     private func smokeNativeWorkbenchClick(_ selector:String,focusEditor:Bool=true) async throws -> [String:Any] {
         guard let window=editor.webView.window else {throw smokeError("No native workbench window")}
@@ -277,6 +293,116 @@ extension WorkspaceModel {
         """#) as? [String:Any] ?? [:]
         return held.merging(completed){_,new in new}
     }
+    private func smokeBuildToolbar() async throws {
+        guard let initial = tasks.first(where: { $0.id == selectedTask }),
+              let alternate = tasks.first(where: { $0.providerTask?.action == "configure" && $0.id != initial.id }) else {
+            throw smokeError("Missing native fixture build tasks")
+        }
+        guard let window = editor.webView.window else { throw smokeError("No workbench window") }
+        let frame = window.frame
+        var narrow = frame
+        narrow.size.width = window.minSize.width
+        window.setFrame(narrow, display: true)
+        defer { window.setFrame(frame, display: true) }
+        try await smokeWait("Workspace actions and window drag area at minimum width") {
+            try await self.smokeDOM("""
+                const bounds = id => document.getElementById(id).getBoundingClientRect();
+                const project = bounds('wb-project-button'), build = bounds('wb-build-group'), debug = bounds('wb-debug-group');
+                const gap = (project.right + build.left) / 2;
+                return Math.abs(innerWidth - width) <= 1 && project.right < build.left && build.right <= debug.left
+                  && debug.right <= innerWidth && document.elementFromPoint(gap, project.top + project.height/2)?.id === 'wb-toolbar';
+                """, arguments: ["width": window.minSize.width]) as? Bool == true
+        }
+        for (current, next, label) in [(initial, alternate, alternate.label), (alternate, initial, "Build")] {
+            _ = try await smokeDOM("""
+                const trigger = document.getElementById('wb-task-button');
+                trigger.focus();
+                trigger.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+                const menu = document.querySelector('#wb-menu:not([hidden])');
+                if (menu?.querySelector('[aria-checked=true] .wb-menu-label')?.textContent !== current) throw Error('Selected build task is missing');
+                const target = [...menu.querySelectorAll('[role=menuitemradio]')].find(item => item.title === next);
+                if (!target) throw Error('Build task is missing: ' + next);
+                target.click();
+                if (!menu.hidden || document.activeElement !== trigger) throw Error('Build menu did not return keyboard focus');
+                """, arguments: ["current": current.label, "next": next.label])
+            try await smokeWait("Toolbar reflects selected task") {
+                guard self.selectedTask == next.id else { return false }
+                return try await self.smokeDOM("""
+                    const button = document.getElementById('wb-build-button');
+                    return button.textContent.trim() === label && button.title.includes(task);
+                    """, arguments: ["label": label, "task": next.label]) as? Bool == true
+            }
+        }
+        guard currentRun == nil else { throw smokeError("Choosing a task started it") }
+        _ = try await smokeNativeWorkbenchClick("#wb-build-button")
+        try await smokeWait("Build button starts selected task") { self.currentRun != nil }
+        await currentRun?.value
+        guard taskService.lastResult?.exitCode == 0 else { throw smokeError("Workbench fixture build failed") }
+    }
+    private func smokePluginBars(_ doc: DocumentBuffer) async throws {
+        let toolbar = #"button[data-key='["example.native","check-compiler"]']"#
+        let version = #"span[data-key='["example.native","compiler-version"]']"#
+        let count = #"button[data-key='["example.workspace-count","file-count"]']"#
+        let selectors = ["toolbar": toolbar, "version": version, "count": count]
+        activate(doc)
+        try await smokeWait("Declarative plugin actions in both bars") {
+            try await self.smokeDOM("""
+                return !!document.querySelector('[data-bar=toolbar][data-align=right] ' + toolbar)
+                  && !!document.querySelector('[data-bar=statusBar][data-align=right] ' + count)
+                  && !document.querySelector(version);
+                """, arguments: selectors) as? Bool == true
+        }
+        _ = try await smokeNativeWorkbenchClick(toolbar)
+        try await smokeWait("QuickJS publishes its compiler version") {
+            try await self.smokeDOM("""
+                const item = document.querySelector('[data-bar=statusBar][data-align=left] ' + version);
+                return !!item && item.textContent.startsWith('Clang ') && item.title.includes('/clang');
+                """, arguments: selectors) as? Bool == true
+        }
+        _ = try await smokeNativeWorkbenchClick(count)
+        try await smokeWait("Go updates its clickable status item") {
+            try await self.smokeDOM("""
+                const item = document.querySelector(count);
+                return !!item && /^[0-9]+ files?$/.test(item.textContent.trim()) && item.title.includes('Click to recount');
+                """, arguments: selectors) as? Bool == true
+        }
+        let other = root.appendingPathComponent("CMakeLists.txt")
+        openFile(other)
+        try await smokeWait("Conditional compiler items follow the active document") {
+            try await self.smokeDOM("""
+                return !document.querySelector(toolbar) && !document.querySelector(version) && !!document.querySelector(count);
+                """, arguments: selectors) as? Bool == true
+        }
+        activate(doc)
+        await plugins.setEnabled(false, id: "example.native")
+        do {
+            try await smokeWait("Disabled extension leaves both bars") {
+                try await self.smokeDOM("""
+                    return !document.querySelector(toolbar) && !document.querySelector(version) && !!document.querySelector(count);
+                    """, arguments: selectors) as? Bool == true
+            }
+        } catch {
+            await plugins.setEnabled(true, id: "example.native")
+            throw error
+        }
+        await plugins.setEnabled(true, id: "example.native")
+        try await smokeWait("Re-enabled extension restores its manifest defaults") {
+            try await self.smokeDOM("""
+                return !!document.querySelector(toolbar) && !document.querySelector(version);
+                """, arguments: selectors) as? Bool == true
+        }
+        _ = try await smokeNativeWorkbenchClick("#wb-status-language")
+        let details = try await smokeDOM("""
+            const menu = document.getElementById('wb-menu'), trigger = document.getElementById('wb-status-language');
+            const facts = document.getElementById('wb-file-facts');
+            return !menu.hidden && menu.getBoundingClientRect().bottom <= trigger.getBoundingClientRect().top
+              && facts?.textContent.includes('UTF-8') && facts.textContent.includes('LF')
+              && document.getElementById('wb-status-format').hidden;
+            """) as? Bool
+        _ = try await smokeDOM("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));")
+        guard details == true else { throw smokeError("File details are missing from the status menu") }
+    }
+
     private func smokeWorkbenchSingleClicks(_ doc:DocumentBuffer,checks:inout [String:Any]) async throws {
         let otherURL=root.appendingPathComponent("CMakeLists.txt").resolvingSymlinksInPath()
         sidebar="files";sidebarVisible=true;scheduleWorkbenchUpdate()
@@ -304,7 +430,11 @@ extension WorkspaceModel {
         let activated=try await smokeNativeWorkbenchClick("[data-document=\"\(doc.id)\"] .wb-tab-label")
         checks["singleClickActivateTab"]=activated
         guard activated["targetPreserved"] as? Bool==true,activated["clickCount"] as? Int==1 else {throw smokeError("Tab activation lost its first click: \(activated)")}
-        try await smokeWait("Single click activates the tab") {self.activeID==doc.id}
+        try await smokeWait("Single click activates the tab") {
+            guard self.activeID == doc.id else { return false }
+            return try await self.smokeDOM("return document.querySelector('#wb-document-tabs [aria-selected=true]')?.dataset.document === id",
+                                           arguments: ["id": doc.id]) as? Bool == true
+        }
         for (edge, order) in [("before", [other.id, doc.id]), ("after", [doc.id, other.id])] {
             try await smokeTabDrag(other.id, onto:doc.id, edge:edge)
             try await smokeWait("Tab drop \(edge) updates native and rendered order") {
@@ -333,7 +463,10 @@ extension WorkspaceModel {
         const target = tabs.find(tab => tab.dataset.document === targetID);
         if (!source || !target) throw Error('Missing tab drag targets');
         const start = source.getBoundingClientRect(), end = target.getBoundingClientRect();
-        source.addEventListener('pointerdown', event => { window.__woodyTabPointer = event.pointerId; }, {once: true});
+        delete window.__woodyTabPointer;
+        document.addEventListener('pointerdown', event => {
+          if (event.target.closest('[data-document]')?.dataset.document === id) window.__woodyTabPointer = event.pointerId;
+        }, {once: true, capture: true});
         return [start.left + start.width / 2, edge === 'before' ? end.left + 12 : end.right - 12, end.top + end.height / 2];
         """#, arguments:["id":id, "targetID":targetID, "edge":edge]) as? [Double] ?? []
         guard coordinates.count == 3 else {throw smokeError("Missing tab drag geometry")}
@@ -346,7 +479,9 @@ extension WorkspaceModel {
         }
         try send(.leftMouseDown,x:coordinates[0])
         defer { try? send(.leftMouseUp,x:coordinates[1]) }
-        try await Task.sleep(nanoseconds:60_000_000)
+        try await smokeWait("Native pointer down on the source tab") {
+            try await self.smokeDOM("return window.__woodyTabPointer !== undefined") as? Bool == true
+        }
         // Window-local NSEvents leave the system button mask clear. Supply the
         // held-button move for the pointer that WebKit received on mouse down.
         _ = try await smokeDOM(#"""
@@ -542,7 +677,175 @@ extension WorkspaceModel {
         for other in documents where other.id != source.id {await close(other)}
         checks["cmakeSyntaxHighlighting"] = cmakeResults
         checks["jsonSyntaxHighlighting"] = jsonResults
+        try await smokeMarkdown(source)
+        checks["markdownPreview"] = true
     }
+    private func smokeMarkdown(_ source: DocumentBuffer, output: URL? = nil) async throws {
+        func waitForDOM(_ label: String, _ script: String) async throws {
+            try await smokeWait(label) { try await self.smokeDOM(script) as? Bool == true }
+        }
+        @discardableResult
+        func tabActions(_ doc: DocumentBuffer, choose label: String = "") async throws -> [String] {
+            try await smokeWait("File tab for \(doc.title)") {
+                try await self.smokeDOM("return [...document.querySelectorAll('#wb-document-tabs [role=tab]')].some(t => t.dataset.document === id)", arguments: ["id": doc.id]) as? Bool == true
+            }
+            return try await smokeDOM("""
+                const tab = [...document.querySelectorAll('#wb-document-tabs [role=tab]')].find(t => t.dataset.document === id);
+                const r = tab.getBoundingClientRect();
+                tab.dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.bottom}));
+                const menu = document.querySelector('#wb-menu:not([hidden])');
+                const items = [...menu.querySelectorAll('[role=menuitem]')];
+                const names = items.map(item => item.querySelector('.wb-menu-label').textContent);
+                if (label) {
+                  const item = items[names.indexOf(label)];
+                  if (!item || item.disabled) throw Error('Missing tab action ' + label);
+                  item.click();
+                } else {
+                  menu.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+                }
+                return names;
+                """, arguments: ["id": doc.id, "label": label]) as? [String] ?? []
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("woody-md-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let sample = dir.appendingPathComponent("Writing.md")
+        let linked = dir.appendingPathComponent("Guide.markdown")
+        let imageFile = dir.appendingPathComponent("插图 #1.png")
+        let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { rect in
+            NSColor.systemTeal.setFill(); rect.fill(); return true
+        }
+        try NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: imageFile)
+        try "# Guide\n\n## 下一节\n".write(to: linked, atomically: true, encoding: .utf8)
+        try """
+        # 编写编辑器插件
+
+        一个 QuickJS 命令可以把选区里的每一行变成待办事项。先定义**命令名称**，再用 `activate` 把它注册到 Woody。
+
+        > 插件与编辑器共享撤销历史。一次命令里的修改，可以按一次 ⌘Z 撤销。
+
+        ## 注册命令
+
+        ```typescript
+        export function activate(editor: Editor) {
+          editor.registerCommand("notes.checklist", toChecklist);
+        }
+        ```
+
+        | 参数 | 用途 |
+        | :--- | :--- |
+        | `id` | 在命令面板中标识插件 |
+        | `handler` | 处理当前选区 |
+
+        ## 验证
+
+        - [x] 注册命令
+        - [ ] 测试撤销
+
+        <details><summary>快捷键</summary><kbd>⌘Z</kbd></details>
+
+        [验证](#验证) · [下一节](Guide.markdown#下一节)
+
+        <p align="center"><img src="插图%20%231.png" alt="示意图" width="24"></p>
+        """.write(to: sample, atomically: true, encoding: .utf8)
+        openFile(sample)
+        guard let doc = activeDocument, doc.language == "markdown" else { throw smokeError("Markdown file detection") }
+        activate(source)
+        try await editor.flush()
+        guard try await smokeDOM("return !document.querySelector('#wb-tabs-row [data-action=\"woody.editor.split\"], #wb-markdown-toggle')") as? Bool == true else {
+            throw smokeError("Document view actions still occupy the tab bar")
+        }
+        try await tabActions(doc, choose: "Show Markdown Preview")
+        try await waitForDOM("Rendered Markdown and source tokens", """
+            const a = document.getElementById('wb-markdown-article');
+            const title = [...document.querySelectorAll('.cm-line span')].find(e => e.textContent.includes('编写编辑器插件'));
+            return a.querySelector('h1')?.textContent === '编写编辑器插件' && Number(getComputedStyle(title || a).fontWeight) >= 600
+              && !!a.querySelector('pre[data-language="typescript"] .tok-keyword')
+              && !!a.querySelector('blockquote') && a.querySelectorAll('tbody tr').length === 2
+              && !!a.querySelector('li input:checked:disabled') && !!a.querySelector('details kbd')
+              && a.querySelector('p[align=center] img')?.naturalWidth === 4;
+            """)
+        try await waitForDOM("Visible Markdown panes", """
+            const region = document.getElementById('wb-editor-region').getBoundingClientRect();
+            const preview = document.getElementById('wb-markdown-preview').getBoundingClientRect();
+            const editor = document.getElementById('editors').getBoundingClientRect();
+            return preview.width >= 200 && preview.height > 80 && editor.width >= 200 && editor.height > 80
+              && (region.width < 700 ? preview.top >= editor.bottom - 1 : preview.left >= editor.right - 1);
+            """)
+        if let output { try await editor.saveSnapshot(to: output.appendingPathComponent("markdown.png")) }
+        let shortcut = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: editor.webView.window?.windowNumber ?? 0,
+            context: nil, characters: "V", charactersIgnoringModifiers: "V", isARepeat: false, keyCode: 9)
+        let router = KeyboardRouter(model: self)
+        guard let shortcut, router.handle(shortcut) == nil else { throw smokeError("Markdown preview shortcut") }
+        try await waitForDOM("Shortcut closes preview", "return document.getElementById('wb-markdown-preview').hidden")
+        _ = router.handle(shortcut)
+        try await waitForDOM("Shortcut reopens preview", "return !!document.querySelector('#wb-markdown-article details')")
+        _ = try await smokeDOM("document.querySelector('#wb-markdown-article details').open = true")
+        _ = try await editor.call("reveal", payload: ["id": doc.id, "offset": (doc.text as NSString).length])
+        _ = try await editor.call("command", payload: ["id": "woody.editor.insert", "args": ["text": "\n\n### 未保存的标题"]])
+        try await waitForDOM("Unsaved edit in preview", "return !!document.getElementById('woody-md-未保存的标题') && document.querySelector('#wb-markdown-article details').open")
+        _ = try await editor.call("command", payload: ["id": "woody.editor.undo"])
+        try await editor.flush()
+        try await waitForDOM("Undo in preview", "return !document.getElementById('woody-md-未保存的标题')")
+        _ = try await smokeDOM("document.querySelector('#wb-markdown-article a').click()")
+        try await waitForDOM("In-document heading link", "return document.getElementById('wb-markdown-preview').scrollTop > 0")
+        _ = try await smokeDOM("document.querySelectorAll('#wb-markdown-article a')[1].click()")
+        try await waitForDOM("Relative Markdown link", "return document.querySelector('#wb-markdown-article h1')?.textContent === 'Guide'")
+        let linkedDocument = activeDocument
+        // An inactive Markdown tab can request its own preview even while another preview is open.
+        try await tabActions(doc, choose: "Show Markdown Preview")
+        try await waitForDOM("Inactive tab opens its own preview", "return !!document.getElementById('woody-md-注册命令')")
+        try await smokeEditorMenu("Hide Markdown Preview")
+        try await waitForDOM("Editor menu hides preview", "return document.getElementById('wb-markdown-preview').hidden")
+        try await smokeEditorMenu("Show Markdown Preview")
+        try await waitForDOM("Editor menu opens preview", "return !!document.getElementById('woody-md-注册命令')")
+        try await tabActions(doc, choose: "Split Editor")
+        try await smokeWait("Split from tab menu") { self.splitCount == 2 && self.activePane == 1 }
+        if let linkedDocument { activate(linkedDocument) }
+        try await waitForDOM("Linked document in second pane", "return document.querySelectorAll('#editors .pane')[1]?.textContent.includes('Guide') === true")
+        try await smokeEditorMenu("Close Split", pane: 1)
+        try await smokeWait("Close split keeps its document") {
+            guard self.splitCount == 1, self.activeID == linkedDocument?.id else { return false }
+            return try await self.smokeDOM("return document.querySelectorAll('#editors .pane').length === 1 && document.querySelector('#pane-0 .cm-content')?.textContent.includes('Guide')") as? Bool == true
+        }
+        _ = try await smokeDOM("const center = document.getElementById('wb-center'); center.style.flex = '0 0 560px'")
+        try await waitForDOM("Narrow stacked layout", """
+            const panel = document.getElementById('wb-markdown-preview').getBoundingClientRect();
+            const editor = document.getElementById('editors').getBoundingClientRect();
+            return panel.width > 500 && editor.height > 0 && panel.top >= editor.bottom - 1;
+            """)
+        _ = try await smokeDOM("document.getElementById('wb-center').style.removeProperty('flex')")
+        activate(source)
+        if source.language == "markdown" {
+            if let linkedDocument, linkedDocument.id != source.id { await close(linkedDocument) }
+            await close(doc)
+            try await editor.flush()
+            if let output {
+                _ = try await smokeDOM("""
+                    const images = [...document.querySelectorAll('#wb-markdown-article img')].filter(img => img.src.startsWith('woody-markdown:'));
+                    await Promise.all(images.map(img => img.decode()));
+                    if (images.some(img => !img.naturalWidth)) throw Error('Local Markdown image failed to decode');
+                    return true;
+                    """)
+                // A WebKit snapshot can precede presentation of a newly decoded image layer.
+                try await Task.sleep(nanoseconds: 150_000_000)
+                try await editor.saveSnapshot(to: output.appendingPathComponent("markdown-document.png"))
+            }
+            try await tabActions(source, choose: "Hide Markdown Preview")
+        } else {
+            try await waitForDOM("Markdown preview hidden for source code", "return document.getElementById('wb-markdown-preview').hidden")
+            let actions = try await tabActions(source)
+            guard actions.contains("Split Editor"), !actions.contains(where: { $0.contains("Markdown Preview") }) else { throw smokeError("Incorrect source tab actions") }
+            activate(doc)
+            try await waitForDOM("Markdown preview restored", "return !!document.getElementById('woody-md-验证')")
+            try await tabActions(doc, choose: "Hide Markdown Preview")
+            activate(source)
+            if let linkedDocument, linkedDocument.id != source.id { await close(linkedDocument) }
+            await close(doc)
+        }
+    }
+
     private func smokeCacheScrollHighlighting(_ doc: DocumentBuffer) async throws -> [String: Any] {
         guard let tail = doc.text.split(separator: "\n").last(where: { $0.hasPrefix("CMAKE_") && $0.contains(":INTERNAL=") }) else {
             throw smokeError("CMake cache is missing a final internal entry")
@@ -620,17 +923,19 @@ extension WorkspaceModel {
         let state=statistics["terminal"] as? [String:Any] ?? [:]
         return (state["sessions"] as? [[String:Any]] ?? []).first(where:{$0["id"] as? String=="shell"}) ?? [:]
     }
-    private func smokeEditorMenu(_ label:String) async throws {
+    private func smokeEditorMenu(_ label:String, pane:Int = 0) async throws {
         let opened=try await smokeDOM(#"""
-        const line=document.querySelector('#editors .pane .cm-content .cm-line');
+        const line=document.querySelectorAll('#editors .pane')[pane]?.querySelector('.cm-content .cm-line');
         if(!line)throw Error('No editor line for context menu');
         const r=line.getBoundingClientRect();
         line.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:0,bubbles:true,cancelable:true,clientX:r.left+12,clientY:r.top+r.height/2}));
         return !!document.querySelector('.woody-editor-menu');
-        """#)
+        """#,arguments:["pane":pane])
         guard opened as? Bool==true else {throw smokeError("Editor right-click did not open the custom menu")}
         let clicked=try await smokeDOM(#"""
-        const button=[...document.querySelectorAll('.woody-editor-menu button')].find(e=>e.querySelector('.ei-menu-label')?.textContent===label);
+        const menu=document.querySelector('.woody-editor-menu');
+        if(!menu)throw Error('Editor menu closed before selecting '+label);
+        const button=[...menu.querySelectorAll('button')].find(e=>e.querySelector('.ei-menu-label')?.textContent===label);
         if(!button||button.disabled)throw Error('Unavailable context action '+label);
         button.click();return true;
         """#,arguments:["label":label])

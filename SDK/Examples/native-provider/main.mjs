@@ -1,4 +1,4 @@
-import {build, debug, process} from "woody:host";
+import {build, commands, debug, process, workbench} from "woody:host";
 
 async function xcodeTool(name) {
   const result = await process.run({executable: "/usr/bin/xcrun", args: ["--find", name]});
@@ -7,6 +7,14 @@ async function xcodeTool(name) {
 }
 
 export async function activate(context) {
+  context.subscriptions.push(await commands.register("example.native.checkCompiler", async () => {
+    const compiler = await xcodeTool("clang");
+    const result = await process.run({executable: compiler, args: ["--version"]});
+    if (result.exitCode !== 0) throw new Error(result.output);
+    const version = result.stdout.split("\n")[0];
+    const title = "Clang " + (version.match(/version ([\d.]+)/)?.[1] || "available");
+    await workbench.updateItem("statusBar", "compiler-version", {title, tooltip: version + "\n" + compiler, visible: true});
+  }));
   context.subscriptions.push(await build.registerProvider("example.native.build", async request => {
     const root = request.workspaceRoot;
     const source = request.options.source || "main.c";

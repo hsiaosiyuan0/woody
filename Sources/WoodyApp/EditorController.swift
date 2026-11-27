@@ -13,6 +13,7 @@ import WebKit
         self.model = model
         super.init()
         let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(MarkdownImages(model: model), forURLScheme: MarkdownImages.scheme)
         configuration.userContentController.add(self, name: "woody")
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -61,6 +62,12 @@ import WebKit
         let image = try await webView.takeSnapshot(configuration:nil)
         guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data:data), let png = bitmap.representation(using:.png,properties:[:]) else { return }
         try png.write(to:url)
+    }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // Reading links are handled by the host. Only the bundled workbench can own the native bridge.
+        let entry = Bundle.woodyResources.url(forResource: "Editor", withExtension: nil)?.appendingPathComponent("index.html")
+        let url = action.request.url
+        decisionHandler(action.targetFrame?.isMainFrame == true && url?.isFileURL == true && url?.standardizedFileURL.path == entry?.standardizedFileURL.path ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { model?.report(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { model?.report(error) }

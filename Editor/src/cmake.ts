@@ -1,22 +1,25 @@
 import {StreamLanguage, type StringStream} from "@codemirror/language";
 import {cmake} from "@codemirror/legacy-modes/mode/cmake";
 
+type CMakeState = {continueString: boolean; bracketEnd: string | null; bracketStyle: string};
+
 // Extend the existing mode with CMake's multiline bracket arguments/comments.
-function bracketToken(stream: StringStream, state: any) {
-  const end=stream.string.indexOf(state.bracketEnd,stream.pos),style=state.bracketStyle;
+function bracketToken(stream: StringStream, state: CMakeState) {
+  const delimiter = state.bracketEnd!;
+  const end=stream.string.indexOf(delimiter,stream.pos),style=state.bracketStyle;
   if(end<0)stream.skipToEnd();
-  else {stream.pos=end+state.bracketEnd.length;state.bracketEnd=null;}
+  else {stream.pos=end+delimiter.length;state.bracketEnd=null;}
   return style;
 }
-export const cmakeLanguage=StreamLanguage.define({
-  ...cmake,
-  startState: (indentUnit: number)=>({...cmake.startState!(indentUnit),bracketEnd:null,bracketStyle:"string"}),
+export const cmakeLanguage=StreamLanguage.define<CMakeState>({
+  name: cmake.name,
+  startState: (indentUnit: number)=>({...(cmake.startState!(indentUnit) as Pick<CMakeState, "continueString">),bracketEnd:null,bracketStyle:"string"}),
   token(stream, state) {
     if(state.bracketEnd)return bracketToken(stream,state);
     if(stream.eatSpace())return null;
     if(!state.continueString){
       const bracket=stream.match(/(#?)\[(=*)\[/);
-      if(bracket){state.bracketEnd="]"+bracket[2]+"]";state.bracketStyle=bracket[1]?"comment":"string";return bracketToken(stream,state);}
+      if(Array.isArray(bracket)){state.bracketEnd="]"+bracket[2]+"]";state.bracketStyle=bracket[1]?"comment":"string";return bracketToken(stream,state);}
     }
     if(stream.match(/\$(?:ENV|CACHE)?\{[^}]*\}/))return "variableName";
     const style=cmake.token(stream,state);

@@ -6,6 +6,8 @@ Woody includes the following third-party components. Their notices are copied to
 | Component | Version | License / upstream |
 |---|---|---|
 | CodeMirror 6, Lezer and browser support modules | Pinned in `Editor/bun.lock` | MIT; https://codemirror.net/ |
+| Marked | Pinned in `Editor/bun.lock` | MIT and bundled notices in `Licenses/marked.txt` · https://github.com/markedjs/marked |
+| DOMPurify | Pinned in `Editor/bun.lock` | Apache-2.0 or MPL-2.0 · https://github.com/cure53/DOMPurify |
 | xterm.js and Fit addon | Pinned in `Editor/bun.lock` | MIT; https://github.com/xtermjs/xterm.js |
 | Solar icons by 480 Design / Damir Tuarshe | 42 SVG subset, revision `44017167688b49109d88ae6a98979b23d8950db0` | CC BY 4.0; https://github.com/480-Design/Solar-Icon-Set |
 | VSCode Icons by the vscode-icons team and contributors | 13.0.0 | MIT theme data, CC BY-SA 4.0 icons, respective licenses for branded icons; https://github.com/vscode-icons/vscode-icons |

@@ -52,6 +52,7 @@ open dist/Woody.app
 | 场景 | 在 Woody 里怎么做 |
 | --- | --- |
 | 写代码 | C、C++、Swift、Go、Python 和 TypeScript 都有补全、定义跳转和诊断。按 <kbd>⌘P</kbd> 查找文件，也可以分栏编辑。 |
+| 写 Markdown | 右键点击 Markdown 文件标签或编辑区，选择 **Show Markdown Preview**，也可以按 <kbd>⌘⇧V</kbd>。边写边看代码块、表格、任务清单和项目里的图片。 |
 | 构建和调试 | 按 <kbd>⌘B</kbd> 构建，点行号旁边设置断点，按 <kbd>F5</kbd> 调试，暂停时查看调用栈和变量。 |
 | 使用终端 | 在交互式 zsh 里运行命令，构建日志和调试器输出各有面板。 |
 | 开发 ESP32 | 在侧栏选择芯片和串口，构建、烧录或监视 ESP-IDF 工程。 |
@@ -67,6 +68,7 @@ open dist/Woody.app
 - **ESP-IDF 工程**可以使用 Woody 自动找到的本机 SDK，也可以在 **ESP-IDF → Select SDK** 里手动指定。在侧栏选择芯片、串口和 OpenOCD 开发板配置后，就能配置工程、运行 menuconfig、构建、烧录、监视串口和用 GDB/OpenOCD 调试。串口监视器仅在 ESP 工程中显示。烧录需要连接设备，硬件断点需要 JTAG。Xtensa 与 RISC-V 工具路径由 SDK 提供。
 - **主题和快捷键**都在 Settings（`⌘,`）里。**Appearance** 可以导入或编辑 JSON 主题。**Keybindings** 可以编辑绑定，查看来源和冲突，然后应用更改。快捷键依次优先采用用户、工作区、插件和默认绑定，支持 `when` 条件和两段式快捷键。
 - **插件**可以在 **Settings → Extensions** 里安装、启用、禁用和卸载，也可以在那里运行插件命令。内置 QuickJS 插件支持插入文件头和转换选区，Go 插件可以插入时间戳和统计文档，主题包采用声明式配置。[内置插件](Extensions) · [QuickJS 宿主](Runtimes/QuickJSHost/README.md)
+- **顶栏和底栏**都能由插件扩展。在 `contributes.menus` 里声明按钮或状态文字，指定靠左或靠右，用 `when` 控制哪些文件或工作区状态下显示。QuickJS 和 Go 都能在运行时更新文字、图标、提示、显隐和可用状态。[QuickJS 顶栏示例](SDK/Examples/native-provider) · [Go 底栏示例](SDK/Examples/workspace-count)
 
 用户设置保存在 `~/Library/Application Support/Woody/User`，工作区设置放在 `.woody/workspace.json`。Python 调试器与语言工具安装在 Woody 管理的目录里。TypeScript 默认关闭 npm 类型自动下载，可以直接读取项目已有的 `node_modules/@types`。
 

@@ -3,13 +3,20 @@
 <body>
 <div id="workbench">
   <header id="wb-toolbar" aria-label="Workspace toolbar">
-    <span class="wb-brand">Woody</span><span class="wb-toolbar-separator"></span>
-    <button id="wb-project-button" class="wb-toolbar-project" data-menu="project" aria-label="Open workspace menu"></button>
-    <div class="wb-toolbar-spacer"></div>
-    <button id="wb-task-button" class="wb-task-picker" data-menu="tasks" aria-label="Select build target"></button>
-    <button id="wb-build-button" class="wb-toolbar-button" data-action="build.primary"></button>
-    <div class="wb-debug-button-group"><button id="wb-debug-button" class="wb-toolbar-button" data-action="woody.debug.start"></button><button class="wb-debug-dropdown" data-menu="run" aria-label="Run and debug options" title="Run and debug options"><span data-solar-icon="down"></span></button></div>
-    <button class="wb-icon-button" data-action="woody.commands.showPalette" title="Command Palette · ⌘⇧P" aria-label="Command Palette"><span data-solar-icon="command"></span></button>
+    <button id="wb-project-button" class="wb-toolbar-project" data-menu="project" aria-label="Workspace menu" aria-controls="wb-menu">
+      <span data-solar-icon="folder"></span><span id="wb-project-name" class="wb-toolbar-label">Workspace</span>
+    </button>
+    <div class="wb-bar-slot" data-bar="toolbar" data-align="left" hidden></div>
+    <span class="wb-bar-space"></span>
+    <div class="wb-bar-slot" data-bar="toolbar" data-align="right" hidden></div>
+    <div id="wb-build-group" class="wb-split-button" role="group" aria-label="Build tasks" hidden>
+      <button id="wb-build-button" class="wb-toolbar-button" data-action="build.primary"><span data-solar-icon="build"></span><span class="wb-toolbar-label">Build</span></button>
+      <button id="wb-task-button" class="wb-toolbar-options" data-menu="tasks" aria-label="Choose build task" title="Choose build task" aria-controls="wb-menu"><span data-solar-icon="more"></span></button>
+    </div>
+    <div id="wb-debug-group" class="wb-split-button" role="group" aria-label="Run and debug" hidden>
+      <button id="wb-debug-button" class="wb-toolbar-button" data-action="woody.debug.start"><span data-solar-icon="debug"></span><span class="wb-toolbar-label">Debug</span></button>
+      <button class="wb-toolbar-options" data-menu="run" aria-label="Run and debug options" title="Run and debug options" aria-controls="wb-menu"><span data-solar-icon="more"></span></button>
+    </div>
   </header>
   <div id="wb-main">
     <nav id="wb-activitybar" aria-label="Workspace views">
@@ -28,11 +35,15 @@
     </aside>
     <div id="wb-sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" tabindex="0"></div>
     <main id="wb-center">
-      <div id="wb-tabs-row"><div id="wb-document-tabs" role="tablist" aria-label="Open files"></div><div class="wb-tabs-actions"><div id="wb-debug-controls" aria-label="Debug controls" hidden></div><button class="wb-icon-button" data-action="woody.editor.split" aria-label="Split Editor" title="Split Editor · ⌘\\"><span data-solar-icon="split"></span></button></div></div>
+      <div id="wb-tabs-row">
+        <div id="wb-document-tabs" role="tablist" aria-label="Open files"></div>
+        <div id="wb-debug-controls" aria-label="Debug controls" hidden></div>
+      </div>
       <div id="wb-breadcrumbs" aria-label="Parent folders" hidden><div id="wb-breadcrumb-path"></div></div>
       <div id="wb-range-banner" hidden></div>
       <div id="wb-editor-region">
         <div id="editors"><section class="pane" id="pane-0"></section></div>
+        <section id="wb-markdown-preview" aria-label="Markdown preview" tabindex="0" hidden><article id="wb-markdown-article"></article></section>
         <div id="wb-welcome"></div>
       </div>
       <div id="wb-panel-resizer" role="separator" aria-label="Resize bottom panel" aria-orientation="horizontal" tabindex="0" hidden></div>
@@ -43,7 +54,20 @@
       </section>
     </main>
   </div>
-  <footer id="wb-statusbar"><button id="wb-status-language" data-action="woody.language.tools"></button><button id="wb-status-problems" data-panel-tab="Problems"></button><span id="wb-status-theme"></span><span id="wb-status-task"></span><span class="wb-status-spacer"></span><span id="wb-status-detail"></span><span id="wb-status-cursor"></span><span id="wb-status-encoding"></span><span id="wb-status-ending"></span><button data-action="woody.panel.toggle" title="Toggle Panel · ⌘J" aria-label="Toggle Panel"><span data-solar-icon="panel"></span></button></footer>
+  <footer id="wb-statusbar" aria-label="Editor status">
+    <button id="wb-status-language" data-menu="status" aria-label="File and workspace details" aria-controls="wb-menu">
+      <span id="wb-status-language-label">Status</span><span id="wb-status-language-warning" data-solar-icon="warning" hidden></span>
+    </button>
+    <button id="wb-status-problems" data-panel-tab="Problems" hidden></button>
+    <span id="wb-status-debug" hidden><span data-solar-icon="debug"></span><span></span></span>
+    <span id="wb-status-task" hidden></span>
+    <span id="wb-status-detail" hidden></span>
+    <div class="wb-bar-slot" data-bar="statusBar" data-align="left" hidden></div>
+    <span class="wb-bar-space"></span>
+    <div class="wb-bar-slot" data-bar="statusBar" data-align="right" hidden></div>
+    <span id="wb-status-format" hidden></span>
+    <button id="wb-status-cursor" data-action="woody.editor.gotoLine" title="Go to Line… · ⌃G" hidden></button>
+  </footer>
 </div>
 <div id="wb-menu" role="menu" hidden></div>
 <div id="wb-palette-backdrop" class="wb-modal-backdrop" hidden><section id="wb-palette" class="wb-modal" role="dialog" aria-modal="true" aria-label="Command Palette"><div class="wb-palette-input-row"><span id="wb-palette-kind"></span><input id="wb-palette-input" aria-label="Find a command or file" spellcheck="false"><kbd>esc</kbd></div><div id="wb-palette-results" role="listbox"></div><div class="wb-palette-footer"><span id="wb-palette-count"></span><span>↑↓ Navigate · ↵ Select</span></div></section></div>

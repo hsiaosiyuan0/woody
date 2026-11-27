@@ -9,6 +9,11 @@ support another compiled language.
 
 Provider IDs must use the owning extension's namespace (`example.native.*`).
 
+With a C or C++ file open, click **Check Compiler** in the top toolbar. The
+extension queries the selected Xcode compiler and shows its version in the
+status bar. Hover the version to see the full tool path. The manifest declares
+both items and the command reveals the result through `workbench.updateItem`.
+
 Add a provider task with `kind: "provider"` and
 `providerTask: {"providerId":"example.native.build","action":"build"}`.
 Use `type: "example.native.debug"` with that task as `preLaunchTask` and

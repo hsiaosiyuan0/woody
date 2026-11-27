@@ -112,6 +112,7 @@ public final class DocumentBuffer: Identifiable {
         switch url?.pathExtension.lowercased() ?? "" {
         case "cmake": return "cmake"
         case "json", "jsonc": return "json"
+        case "md", "markdown", "mdown", "mkd", "mkdn": return "markdown"
         case "c": return "c"
         case "cc", "cpp", "cxx", "h", "hpp", "hh", "mm", "m": return "cpp"
         case "swift": return "swift"

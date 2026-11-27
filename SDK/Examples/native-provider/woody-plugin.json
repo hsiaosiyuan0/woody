@@ -5,9 +5,14 @@
   "apiVersion": "1.0",
   "engines": {"woody": "^0.1.0"},
   "runtime": {"kind": "quickjs", "entry": "main.mjs"},
-  "activationEvents": [],
+  "activationEvents": [{"on": "command", "command": "example.native.checkCompiler"}],
   "contributes": {
-    "buildProviders": [{"id": "example.native.build", "name": "Example Native Build"}],
-    "debugAdapters": [{"id": "example.native.debug", "name": "Example LLDB Adapter"}]
+    "commands": [{"id": "example.native.checkCompiler", "title": "Check Compiler", "category": "Toolchain"}],
+    "menus": [
+      {"location": "toolbar", "id": "check-compiler", "command": "example.native.checkCompiler", "icon": "tools", "when": "editorLangId == 'c' || editorLangId == 'cpp'"},
+      {"location": "statusBar", "id": "compiler-version", "title": "Compiler", "visible": false, "when": "editorLangId == 'c' || editorLangId == 'cpp'"}
+    ],
+    "buildProviders": [{"id": "example.native.build", "label": "Example Native Build", "actions": ["build"]}],
+    "debugAdapters": [{"id": "example.native.debug", "label": "Example LLDB Adapter"}]
   }
 }

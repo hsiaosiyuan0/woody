@@ -47,6 +47,7 @@
     languages: {registerServer: (id, handler) => register("languageServer", id, handler)},
     toolchains: {register: (id, handler) => register("toolchain", id, handler)},
     devices: {registerProvider: (id, handler) => register("deviceProvider", id, handler)},
+    workbench: {updateItem: (location, id, changes) => call("host/workbench/updateItem", {location, id, changes})},
     views: {registerDataSource: (id, handler) => register("view", id, handler)},
     settings: {read: (key, defaultValue) => call("host/settings/read", {key, defaultValue})},
     output: {append: (channel, text) => call("host/output/append", {channel, text: String(text)})},

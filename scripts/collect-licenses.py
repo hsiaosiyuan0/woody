@@ -9,6 +9,7 @@ destination = pathlib.Path(sys.argv[1])
 destination.mkdir(parents=True, exist_ok=True)
 sources = {
     "Woody.txt": root / "LICENSE",
+    "DOMPurify-MPL.txt": root / "Editor/node_modules/dompurify/LICENSE-MPL",
     "QuickJS.txt": root / "Vendor/QuickJS/LICENSE",
     "OneDarkPro.txt": root / "Extensions/woody.theme/LICENSE.txt",
     "Solar.txt": root / "Vendor/Solar/LICENSE.txt",

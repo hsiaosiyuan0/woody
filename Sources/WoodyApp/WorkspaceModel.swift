@@ -47,6 +47,7 @@ import WoodyCore
     var webSubscriptions=Set<AnyCancellable>()
     var webPublishTask:Task<Void,Never>?
     var webFocusContext="editor"
+    var focusBeforeBar = "editor"
     var webFileIndex=[String]()
     var webIndexDirty=true
     var webSettingsDirty=true
@@ -113,6 +114,7 @@ import WoodyCore
         plugins.onOutput = { [weak self] plugin,text in self?.appendOutput("Extensions","[\(plugin)] \(text)") }
         plugins.onHostRequest = { [weak self] method,params in guard let self else { throw CancellationError() }; return try await self.pluginHostRequest(method,params:params) }
         plugins.onContributionsChanged = { [weak self] in self?.refreshPluginContributions() }
+        plugins.onBarItemsChanged = { [weak self] in self?.scheduleWorkbenchUpdate() }
         configureTaskService()
         configureWebWorkbench()
         Task {
@@ -123,7 +125,7 @@ import WoodyCore
                     self.problems.set(items,url:uri)
                     self.editor.send("diagnostics",payload:["id":doc.id,"items":items.map(\.json),"version":version as Any? ?? NSNull()])
                 }
-            },onStatus:{ [weak self] kind,value in Task { @MainActor in self?.status.service=value; self?.appendOutput("Language Services","[\(kind.rawValue)] \(value)\n") } },onApplyEdit:{ [weak self] edit in guard let self else { return false }; return await self.applyWorkspaceEdit(edit) },onLog:{ [weak self] text in Task { @MainActor in self?.appendOutput("Language Services",text+"\n") } })
+            },onStatus:{ [weak self] kind,value in Task { @MainActor in self?.status.services[kind]=value; self?.appendOutput("Language Services","[\(kind.rawValue)] \(value)\n") } },onApplyEdit:{ [weak self] edit in guard let self else { return false }; return await self.applyWorkspaceEdit(edit) },onLog:{ [weak self] text in Task { @MainActor in self?.appendOutput("Language Services",text+"\n") } })
             if let resources = Bundle.main.resourceURL { await languages.addResourceDirectory(resources.appendingPathComponent("Tools")) }
             applyToolSettings()
             discoverPlugins()
@@ -154,6 +156,7 @@ import WoodyCore
         for process in pluginProcesses.values{process.cancel()};pluginProcesses.removeAll()
         await debugService.stop();await currentRun?.value;currentRun=nil;standaloneProcess=nil
         await terminal.resetWorkspace();await languages.shutdown();await plugins.shutdown()
+        status.services.removeAll();status.detail=""
         webTreeChildren.removeAll();webExpandedDirectories.removeAll();webLoadingDirectories.removeAll();webVariableChildren.removeAll();webIndexDirty=true;webSettingsDirty=true;webSelectedTerminal="shell";taskTerminalSession=nil;lastTerminalTaskID=nil;breakpointStatuses.removeAll()
         taskRunning=false;taskState="Ready";debugState = .inactive;stackFrames=[];debugScopes=[];debugVariables=[];selectedFrame=nil;webSelectedScope=nil
         for doc in documents { editor.send("close",payload:["id":doc.id]) }
@@ -231,6 +234,10 @@ import WoodyCore
         connectLanguage(doc); refreshTasks()
         if let workspace { Task { await plugins.activateForLanguage(doc.language,workspace:workspace) } }
     }
+    func languageServiceKind(_ language: String) -> LanguageServerKind? {
+        if plugins.contributions("languageServers").contains(where: { ($0["languageIds"] as? [String])?.contains(language) == true }) { return .custom }
+        return LanguageServerKind.forLanguage(language)
+    }
     func connectLanguage(_ doc: DocumentBuffer) {
         guard let url=doc.url,!doc.isRangePreview,!doc.isLarge else { return }
         let text=doc.text, version=doc.version, language=doc.language, root=root
@@ -240,7 +247,7 @@ import WoodyCore
             guard let self else { return }
             do { try await preparePluginLanguage(language); try await languages.openDocument(uri:url,languageID:language,text:text,version:version,workspaceRoot:root,snapshotProvider:{ [weak self,weak doc] in
                 try await MainActor.run { guard let doc,self != nil else { throw CancellationError() }; return LSPDocumentSnapshot(text:doc.text,version:doc.version) }
-            }) } catch { status.service=error.localizedDescription; appendOutput("Language Services",error.localizedDescription+"\n") }
+            }) } catch { if let kind = languageServiceKind(language) { status.services[kind] = error.localizedDescription }; appendOutput("Language Services",error.localizedDescription+"\n") }
         }
     }
     func editorDidBecomeReady() {
@@ -307,7 +314,10 @@ import WoodyCore
         }
         if let url=doc.url { await languages.closeDocument(uri:url) }
         editor.send("close",payload:["id":doc.id]); documents.removeAll{$0.id==doc.id}; clearRecovery(doc)
-        if activeID==doc.id { activeID=nil; if let next=documents.last { activate(next) } }
+        if activeID == doc.id {
+            activeID = nil
+            if let next = documents.last { activate(next) } else { status.detail = "" }
+        }
         persistSession()
     }
     func canCloseWorkspace() async -> Bool {

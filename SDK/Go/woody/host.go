@@ -175,7 +175,7 @@ func (h *Host) send(value any) error {
 func (h *Host) handle(ctx context.Context, m message) (any, error) {
 	switch m.Method {
 	case "host/initialize":
-		return Object{"protocolVersion": "1.0", "runtimeKind": "go", "capabilities": []string{"commands", "documents", "tasks", "buildProviders", "debugAdapters", "views"}}, nil
+		return Object{"protocolVersion": "1.0", "runtimeKind": "go", "capabilities": []string{"commands", "documents", "tasks", "buildProviders", "debugAdapters", "views", "workbench"}}, nil
 	case "plugin/activate":
 		var instance InstanceContext
 		if err := json.Unmarshal(m.Params, &instance); err != nil {
@@ -351,6 +351,12 @@ func (h *Host) RunTask(ctx context.Context, spec Object) (Object, error) {
 	err := h.Call(ctx, "host/tasks/run", spec, &result)
 	return result, err
 }
+
+// UpdateBarItem changes the presentation of an item declared in contributes.menus.
+func (h *Host) UpdateBarItem(ctx context.Context, location, id string, changes Object) error {
+	return h.Call(ctx, "host/workbench/updateItem", Object{"location": location, "id": id, "changes": changes}, nil)
+}
+
 func (h *Host) ReadSetting(ctx context.Context, key string, defaultValue any) (any, error) {
 	var result any
 	err := h.Call(ctx, "host/settings/read", Object{"key": key, "defaultValue": defaultValue}, &result)

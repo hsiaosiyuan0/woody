@@ -311,6 +311,7 @@
             "editorContext",
             "explorerContext",
             "toolbar",
+            "statusBar",
             "viewTitle"
           ]
         },
@@ -325,14 +326,21 @@
           "type": "string",
           "minLength": 1
         },
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "tooltip": {"type": "string"},
+        "icon": {"type": "string"},
+        "alignment": {"enum": ["left", "right"]},
+        "visible": {"type": "boolean"},
+        "enabled": {"type": "boolean"},
         "order": {
           "type": "number"
         }
       },
-      "required": [
-        "location",
-        "command"
-      ]
+      "required": ["location"],
+      "if": {"properties": {"location": {"enum": ["toolbar", "statusBar"]}}},
+      "then": {"anyOf": [{"required": ["command"]}, {"required": ["id", "title"]}]},
+      "else": {"required": ["command"]}
     },
     "theme": {
       "type": "object",

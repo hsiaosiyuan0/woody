@@ -8,6 +8,7 @@ export const languages = host.languages;
 export const toolchains = host.toolchains;
 export const devices = host.devices;
 export const views = host.views;
+export const workbench = host.workbench;
 export const settings = host.settings;
 export const output = host.output;
 export const process = host.process;

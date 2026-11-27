@@ -5,7 +5,7 @@ import WoodyCore
 @MainActor final class EditorStatus: ObservableObject {
     @Published var cursor = "Ln 1, Col 1"
     @Published var language = "Plain Text"
-    @Published var service = "Ready"
+    @Published var services: [LanguageServerKind: String] = [:]
     @Published var selection = NSRange(location:0,length:0)
     @Published var detail = ""
 }

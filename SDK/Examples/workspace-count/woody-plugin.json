@@ -1,0 +1,15 @@
+{
+  "id": "example.workspace-count",
+  "name": "Workspace File Count",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "engines": {"woody": "^0.1.0"},
+  "runtime": {"kind": "go", "entrypoints": {"darwin-arm64": "plugin", "darwin-x86_64": "plugin"}},
+  "activationEvents": [{"on": "command", "command": "example.workspace-count.refresh"}],
+  "contributes": {
+    "commands": [{"id": "example.workspace-count.refresh", "title": "Count Workspace Files", "category": "Workspace"}],
+    "menus": [
+      {"location": "statusBar", "id": "file-count", "alignment": "right", "title": "Count files", "tooltip": "Count files at the workspace root", "icon": "folder", "command": "example.workspace-count.refresh", "when": "workspaceOpen"}
+    ]
+  }
+}
