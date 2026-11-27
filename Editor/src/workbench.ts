@@ -81,6 +81,7 @@ export function initWorkbench(options: WorkbenchOptions) {
 
 export function updateWorkbench(next: AnyRecord) {
   const previous=state;state={...state,...next};
+  if (previous.activeID !== state.activeID && menuAnchor?.id === "wb-status-details") closeMenu(false);
   if(next.panel)state.panel={...(previous.panel || {}),...next.panel};
   if(next.settings)state.settings={...(previous.settings || {}),...next.settings};
   if(next.panel?.outputs)for(const [channel,text] of Object.entries(next.panel.outputs))receiveWorkbenchOutput({channel,text:String(text??"")});
@@ -93,10 +94,10 @@ export function updateWorkbench(next: AnyRecord) {
         closeMenu(false);
         const slot = anchor.closest(".wb-bar-slot")!;
         const fallback = slot.querySelector<HTMLButtonElement>("button.wb-bar-item:not(:disabled):not(.is-overflow)");
-        (fallback || $(slot.closest("#wb-toolbar") ? "wb-project-button" : "wb-status-language")).focus();
+        (fallback || $(slot.closest("#wb-toolbar") ? "wb-project-button" : "wb-status-details")).focus();
       } else {
         const key = (document.activeElement as HTMLElement)?.dataset.itemKey;
-        showMenu(anchor, barItems.overflow(anchor), undefined, undefined, key);
+        showMenu(anchor, barItems.overflow(anchor), {focusKey:key});
       }
     }
   }
@@ -335,6 +336,15 @@ function paintOutput() {
   paintedOutput={channel,revision,text};if(atEnd)scroll.scrollTop=scroll.scrollHeight;
 }
 const languageNames: Record<string,string> = {plaintext:"Plain Text", markdown:"Markdown", c:"C", cpp:"C++", swift:"Swift", go:"Go", python:"Python", javascript:"JavaScript", javascriptreact:"JSX", typescript:"TypeScript", typescriptreact:"TSX", json:"JSON", cmake:"CMake", "cmake-cache":"CMake Cache"};
+function fileTypeLabel(doc: AnyRecord) {
+  const language = languageNames[doc.language] || doc.language || "Plain Text";
+  if (doc.language === "c" || doc.language === "cpp") {
+    if (/\.(?:h|hh|hpp|hxx|h\+\+)$/i.test(doc.title)) return language + " header";
+    if (/\.(?:c|cc|cpp|cxx|c\+\+)$/i.test(doc.title)) return language + " source";
+  }
+  return language;
+}
+
 function fileEncoding(doc: AnyRecord) {
   return (doc.encoding || "UTF-8") + (doc.hasBOM ? " with BOM" : "");
 }
@@ -354,15 +364,13 @@ function renderStatus() {
     button.title = "Open Problems · " + labels.join(", ");
     button.setAttribute("aria-label", button.title);
   }
-  if (!changed("status", [status, doc?.id, doc?.language, doc?.encoding, doc?.hasBOM, doc?.lineEnding, state.taskRunning, state.taskState, state.debug?.state])) return;
-  const language = doc ? languageNames[doc.language] || doc.language || "Plain Text" : "Status";
-  const warning = !!doc && /missing|not installed|failed|unavailable/i.test(status.service || "");
-  $("wb-status-language-label").textContent = language;
-  const trigger = $("wb-status-language");
-  trigger.title = warning ? status.service : (doc ? "File and workspace details" : "Workspace details");
-  trigger.setAttribute("aria-label", `${language} · ${trigger.title}`);
+  if (!changed("status", [status, doc?.id, doc?.title, doc?.language, doc?.encoding, doc?.hasBOM, doc?.lineEnding, state.taskRunning, state.taskState, state.debug?.state])) return;
+  const warning = !!doc && /missing|not installed|failed|unavailable|stopped \(-?[1-9]\d*\)/i.test(status.service || "");
+  const trigger = $("wb-status-details");
+  const details = doc ? `File details · ${fileTypeLabel(doc)}` : "Workspace details";
+  trigger.title = warning ? `${details} · ${status.service}` : details;
+  trigger.setAttribute("aria-label", trigger.title);
   trigger.classList.toggle("is-warning", warning);
-  $("wb-status-language-warning").hidden = !warning;
   const debug = ({running:"Debugging", stopped:"Paused", starting:"Starting debugger", terminating:"Stopping debugger"} as Record<string,string>)[state.debug?.state];
   $("wb-status-debug").hidden = !debug;
   $("wb-status-debug").lastElementChild!.textContent = debug || "";
@@ -374,10 +382,10 @@ function renderStatus() {
     if (id !== "wb-status-cursor") node.title = value;
   }
 }
-function openStatusMenu(anchor: HTMLElement) {
+function openStatusMenu(invoker: HTMLElement) {
   const doc = activeDocument();
   const theme = state.settings?.themes?.find((t: AnyRecord) => t.id === state.settings?.values?.["appearance.theme"])?.name || state.theme?.name;
-  const rows = [...(doc ? [["Encoding", fileEncoding(doc)], ["Line ending", doc.lineEnding || "LF"]] : []),
+  const rows = [...(doc ? [["File type", fileTypeLabel(doc)], ["Text format", `${fileEncoding(doc)} · ${doc.lineEnding || "LF"}`]] : []),
     ...(theme ? [["Theme", theme]] : []), ...(doc && state.status?.service ? [["Language service", state.status.service]] : [])];
   const facts = document.createElement("dl");
   facts.className = "wb-file-facts"; facts.id = "wb-file-facts";
@@ -385,11 +393,11 @@ function openStatusMenu(anchor: HTMLElement) {
     const term = document.createElement("dt"), description = document.createElement("dd");
     term.textContent = label; description.textContent = value; facts.append(term, description);
   }
-  showMenu(anchor, [
+  showMenu($("wb-status-details"), [
     {label:"Language Tools…", icon:"tools", action:()=>command("woody.language.tools")},
     {label:"Problems", icon:"warning", action:()=>setPanel("Problems")},
     {label:state.panel?.visible ? "Hide Bottom Panel" : "Show Bottom Panel", icon:"panel", shortcut:"⌘J", action:()=>command("woody.panel.toggle")}
-  ], undefined, rows.length ? facts : undefined);
+  ], {invoker, description:rows.length ? facts : undefined});
 }
 
 function handleClick(event: MouseEvent) {
@@ -534,11 +542,17 @@ function openDocumentMenu(tab: HTMLElement, point?: MouseEvent) {
     {label:"Close",shortcut:"⌘W",action:()=>emit("closeDocument",{id})},
     {label:"Close Other Tabs",disabled:documents.length<2,action:()=>emit("documentAction",{op:"closeOthers",id})},
     {label:"Close All Tabs",action:()=>emit("documentAction",{op:"closeAll",id})}
-  ], point);
+  ], {point});
 }
 function handleContextMenu(event:MouseEvent) {
   if(event.defaultPrevented)return;
   const target=event.target as HTMLElement;
+  const statusButton = target.closest<HTMLElement>("#wb-status-details, #wb-status-cursor");
+  if (statusButton) {
+    event.preventDefault();
+    openStatusMenu(statusButton);
+    return;
+  }
   if(target.closest(".cm-editor,.cm-tooltip,.woody-hover,.xterm,#terminal-host,#serial-terminal-host"))return;
   const tab=target.closest<HTMLElement>("[data-document]");
   if(tab){event.preventDefault();openDocumentMenu(tab,event);return;}
@@ -547,21 +561,22 @@ function handleContextMenu(event:MouseEvent) {
     const {previewDocument} = editorLayout();
     if (previewDocument) {
       event.preventDefault();
-      showMenu(preview, documentViewActions(previewDocument, "markdown"), event);
+      showMenu(preview, documentViewActions(previewDocument, "markdown"), {point:event});
     }
     return;
   }
   const file=target.closest<HTMLElement>("[data-file]");
-  if(file){event.preventDefault();const path=file.dataset.file!,directory=file.dataset.directory==="true";showMenu(file,[...(!directory?[{label:"Open",icon:"file",action:()=>emit("openFile",{path})},{label:"Open to the Side",icon:"split",action:()=>emit("fileAction",{op:"openToSide",path})},{separator:true}]:[{label:"New File…",icon:"plus",action:()=>promptFileName("newFile",path)},{label:"New Folder…",icon:"folder",action:()=>promptFileName("newFolder",path)},{separator:true}]),{label:"Reveal in Finder",icon:"external",action:()=>emit("fileAction",{op:"reveal",path})},{label:"Copy Path",icon:"copy",action:()=>emit("fileAction",{op:"copyPath",path})},{separator:true},{label:"Rename…",action:()=>promptFileName("rename",path)}],event);return;}
+  if(file){event.preventDefault();const path=file.dataset.file!,directory=file.dataset.directory==="true";showMenu(file,[...(!directory?[{label:"Open",icon:"file",action:()=>emit("openFile",{path})},{label:"Open to the Side",icon:"split",action:()=>emit("fileAction",{op:"openToSide",path})},{separator:true}]:[{label:"New File…",icon:"plus",action:()=>promptFileName("newFile",path)},{label:"New Folder…",icon:"folder",action:()=>promptFileName("newFolder",path)},{separator:true}]),{label:"Reveal in Finder",icon:"external",action:()=>emit("fileAction",{op:"reveal",path})},{label:"Copy Path",icon:"copy",action:()=>emit("fileAction",{op:"copyPath",path})},{separator:true},{label:"Rename…",action:()=>promptFileName("rename",path)}],{point:event});return;}
   const extension=target.closest<HTMLElement>("[data-extension]");if(extension){event.preventDefault();openExtensionMenu(extension,extension.dataset.extension!);return;}
-  if(target.closest("#wb-output-container")){event.preventDefault();const selectedText=window.getSelection()?.toString()||"";showMenu($("wb-output-container"),[{label:"Copy Selection",icon:"copy",disabled:!selectedText,action:()=>emit("copyText",{text:selectedText})},{label:"Select All",shortcut:"⌘A",action:()=>{const range=document.createRange();range.selectNodeContents($("wb-output-text"));window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range);}},{separator:true},{label:"Clear Display",icon:"trash",action:()=>{receiveWorkbenchOutput({channel:currentTab(),text:""});emit("clearOutput",{channel:currentTab()});paintOutput();}},{label:"Reveal Saved Logs",icon:"folder",action:()=>emit("revealLogs",{})}],event);}
+  if(target.closest("#wb-output-container")){event.preventDefault();const selectedText=window.getSelection()?.toString()||"";showMenu($("wb-output-container"),[{label:"Copy Selection",icon:"copy",disabled:!selectedText,action:()=>emit("copyText",{text:selectedText})},{label:"Select All",shortcut:"⌘A",action:()=>{const range=document.createRange();range.selectNodeContents($("wb-output-text"));window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range);}},{separator:true},{label:"Clear Display",icon:"trash",action:()=>{receiveWorkbenchOutput({channel:currentTab(),text:""});emit("clearOutput",{channel:currentTab()});paintOutput();}},{label:"Reveal Saved Logs",icon:"folder",action:()=>emit("revealLogs",{})}],{point:event});}
 }
-function showMenu(anchor:HTMLElement,items:MenuItem[],point?:MouseEvent,description?:HTMLElement,focusKey?:string) {
+function showMenu(anchor:HTMLElement,items:MenuItem[],options:{point?:MouseEvent;description?:HTMLElement;focusKey?:string;invoker?:HTMLElement} = {}) {
+  const {point, description, focusKey, invoker = anchor} = options;
   closeMenu(false);
   const toolbar = !!anchor.closest("#wb-toolbar");
   const status = !!anchor.closest("#wb-statusbar");
   menuAnchor=anchor;anchor.setAttribute("aria-haspopup","menu");anchor.setAttribute("aria-expanded","true");
-  restoreFocus=toolbar || status ? anchor : document.activeElement as HTMLElement;
+  restoreFocus=toolbar || status ? invoker : document.activeElement as HTMLElement;
   const menu=$("wb-menu");menu.replaceChildren();menu.hidden=false;
   menu.classList.toggle("wb-toolbar-menu", toolbar || status);
   if (description) { menu.append(description); menu.setAttribute("aria-describedby", description.id); }
@@ -592,7 +607,7 @@ function showMenu(anchor:HTMLElement,items:MenuItem[],point?:MouseEvent,descript
   while(menu.lastElementChild?.tagName==="HR")menu.lastElementChild.remove();
   if(!count){const empty=document.createElement("span");empty.className="wb-menu-empty";empty.textContent="No options available";menu.append(empty);}
   const group=anchor.closest(".wb-split-button");
-  const bounds=(group || anchor).getBoundingClientRect();menu.style.left="0px";menu.style.top="0px";
+  const bounds=(group || invoker).getBoundingClientRect();menu.style.left="0px";menu.style.top="0px";
   const width=menu.offsetWidth,height=menu.offsetHeight,x=point?.clientX??(group?bounds.right-width:bounds.left),y=point?.clientY??(status?bounds.top-height-4:bounds.bottom+4);
   menu.style.left=`${Math.max(6,Math.min(x,window.innerWidth-width-6))}px`;menu.style.top=`${Math.max(6,Math.min(y,window.innerHeight-height-6))}px`;
   const previous = focusKey && Array.from(menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")).find(row => row.dataset.itemKey === focusKey);
@@ -602,6 +617,10 @@ function showMenu(anchor:HTMLElement,items:MenuItem[],point?:MouseEvent,descript
 function closeMenu(restore=true){if(!initialized)return;const wasOpen=!$("wb-menu").hidden;$("wb-menu").hidden=true;menuAnchor?.setAttribute("aria-expanded","false");menuAnchor=null;if(wasOpen&&restore&&restoreFocus?.isConnected)restoreFocus.focus();}
 function handleKeyDown(event:KeyboardEvent) {
   if(document.getElementById("wb-file-name-backdrop"))return;
+  const statusButton = (event.target as HTMLElement).closest<HTMLElement>("#wb-status-details, #wb-status-cursor");
+  if (statusButton && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+    event.preventDefault(); event.stopPropagation(); openStatusMenu(statusButton); return;
+  }
   const menuTrigger=(event.target as HTMLElement).closest<HTMLElement>("[data-menu]");
   if($("wb-menu").hidden&&menuTrigger&&["ArrowDown","Enter"," "].includes(event.key)){event.preventDefault();event.stopPropagation();if(menuTrigger.dataset.extensionMenu)openExtensionMenu(menuTrigger,menuTrigger.dataset.extensionMenu);else openNamedMenu(menuTrigger,menuTrigger.dataset.menu||"");return;}
   if(!$("wb-menu").hidden){const items=Array.from($("wb-menu").querySelectorAll<HTMLButtonElement>("button:not(:disabled)")),index=items.indexOf(document.activeElement as HTMLButtonElement);if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeMenu();}else if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();items[(index+(event.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus();}else if(event.key==="Tab"){closeMenu(false);}return;}

@@ -23,8 +23,6 @@
       <button class="wb-activity-button" data-sidebar="files" aria-label="Explorer" title="Explorer"><span data-solar-icon="file"></span></button>
       <button class="wb-activity-button" data-sidebar="search" aria-label="Search" title="Search · ⌘⇧F"><span data-solar-icon="search"></span></button>
       <button class="wb-activity-button" data-sidebar="debug" aria-label="Run and Debug" title="Run and Debug"><span data-solar-icon="debug"></span></button>
-      <div class="wb-activity-spacer"></div>
-      <button class="wb-activity-button" data-action="woody.settings" aria-label="Settings" title="Settings · ⌘,"><span data-solar-icon="settings"></span></button>
     </nav>
     <aside id="wb-sidebar" aria-label="Sidebar">
       <div class="wb-sidebar-header"><span id="wb-sidebar-title">Explorer</span><button id="wb-sidebar-new-file" class="wb-icon-button" data-action="woody.file.new" aria-label="New File" title="New File"><span data-solar-icon="plus"></span></button><button class="wb-icon-button" data-menu="sidebar" aria-label="Sidebar actions" title="Sidebar actions"><span data-solar-icon="more"></span></button></div>
@@ -55,9 +53,7 @@
     </main>
   </div>
   <footer id="wb-statusbar" aria-label="Editor status">
-    <button id="wb-status-language" data-menu="status" aria-label="File and workspace details" aria-controls="wb-menu">
-      <span id="wb-status-language-label">Status</span><span id="wb-status-language-warning" data-solar-icon="warning" hidden></span>
-    </button>
+    <button id="wb-status-details" type="button" data-menu="status" data-solar-icon="fileDetails" title="Workspace details" aria-label="Workspace details" aria-controls="wb-menu"></button>
     <button id="wb-status-problems" data-panel-tab="Problems" hidden></button>
     <span id="wb-status-debug" hidden><span data-solar-icon="debug"></span><span></span></span>
     <span id="wb-status-task" hidden></span>
@@ -66,7 +62,7 @@
     <span class="wb-bar-space"></span>
     <div class="wb-bar-slot" data-bar="statusBar" data-align="right" hidden></div>
     <span id="wb-status-format" hidden></span>
-    <button id="wb-status-cursor" data-action="woody.editor.gotoLine" title="Go to Line… · ⌃G" hidden></button>
+    <button id="wb-status-cursor" data-action="woody.editor.gotoLine" title="Go to Line… (⌃G) · Right-click for file details" aria-description="Go to line. Press Shift+F10 for file details." hidden></button>
   </footer>
 </div>
 <div id="wb-menu" role="menu" hidden></div>

@@ -77,10 +77,10 @@ woody README.md "笔记/发布计划.md"
 - **语言服务**通过 clangd 支持 C 和 C++，通过 SourceKit-LSP、pylsp 和 gopls 分别支持 Swift、Python 和 Go。应用内置原生 TypeScript 7.0.2。打开 **Settings → Tools** 可以查看工具状态、安装支持的工具或指定路径。Swift、clangd 和 LLDB 使用所选的 Xcode 工具链，大型 SDK 按需从本机读取。
 - **构建任务**支持 CMake、SwiftPM、Go、Python、TypeScript 和单文件工程。自定义任务放在 `.woody/tasks.json`，调试配置放在 `.woody/launch.json`。调试器可以直接启动本次构建生成的程序。本机原生程序使用 LLDB-DAP，Python 使用 debugpy，Go 使用 Delve。TypeScript 当前支持编辑和构建。
 - **终端**通过 xterm.js 连接 zsh 登录 shell，支持输入、粘贴、Ctrl-C、窗口缩放和重启。交互任务、运行目标、调试目标与 shell 各有独立会话。**Build** 显示构建日志，**Debug Console** 显示调试器消息。编辑器、文件树、标签页和终端都有右键菜单，鼠标悬停时可以查看 Markdown 文档和代码签名。
-- **ESP-IDF 工程**可以使用 Woody 自动找到的本机 SDK，也可以在 **ESP-IDF → Select SDK** 里手动指定。在侧栏选择芯片、串口和 OpenOCD 开发板配置后，就能配置工程、运行 menuconfig、构建、烧录、监视串口和用 GDB/OpenOCD 调试。串口监视器仅在 ESP 工程中显示。烧录需要连接设备，硬件断点需要 JTAG。Xtensa 与 RISC-V 工具路径由 SDK 提供。
-- **主题和快捷键**都在 Settings（`⌘,`）里。**Appearance** 可以导入或编辑 JSON 主题。**Keybindings** 可以编辑绑定，查看来源和冲突，然后应用更改。快捷键依次优先采用用户、工作区、插件和默认绑定，支持 `when` 条件和两段式快捷键。
+- **ESP-IDF 工程**默认使用 Woody 在本机找到的 SDK。要手动指定，按 `⌘⇧P` 并运行 **Select ESP-IDF SDK…**。在侧栏选择芯片、串口和 OpenOCD 开发板配置后，就能配置工程、运行 menuconfig、构建、烧录、监视串口和用 GDB/OpenOCD 调试。串口监视器仅在 ESP 工程中显示。烧录需要连接设备，硬件断点需要 JTAG。Xtensa 与 RISC-V 工具路径由 SDK 提供。
+- **主题和快捷键**都在 **Woody → Settings…**（`⌘,`）里。**Appearance** 可以导入或编辑 JSON 主题。**Keybindings** 可以编辑绑定，查看来源和冲突，然后应用更改。快捷键依次优先采用用户、工作区、插件和默认绑定，支持 `when` 条件和两段式快捷键。
 - **插件**可以在 **Settings → Extensions** 里安装、启用、禁用和卸载，也可以在那里运行插件命令。内置 QuickJS 插件支持插入文件头和转换选区，Go 插件可以插入时间戳和统计文档，主题包采用声明式配置。[内置插件](Extensions) · [QuickJS 宿主](Runtimes/QuickJSHost/README.md)
-- **顶栏和底栏**都能由插件扩展。在 `contributes.menus` 里声明按钮或状态文字，指定靠左或靠右，用 `when` 控制哪些文件或工作区状态下显示。QuickJS 和 Go 都能在运行时更新文字、图标、提示、显隐和可用状态。[QuickJS 顶栏示例](SDK/Examples/native-provider) · [Go 底栏示例](SDK/Examples/workspace-count)
+- **工作区的工具栏和状态栏**都能由插件扩展。在 `contributes.menus` 里声明按钮或状态文字，指定靠左或靠右，用 `when` 控制哪些文件或工作区状态下显示。QuickJS 和 Go 都能在运行时更新文字、图标、提示、显隐和可用状态。[QuickJS 顶栏示例](SDK/Examples/native-provider) · [Go 底栏示例](SDK/Examples/workspace-count)
 
 用户设置保存在 `~/Library/Application Support/Woody/User`，工作区设置放在 `.woody/workspace.json`。Python 调试器与语言工具安装在 Woody 管理的目录里。TypeScript 默认关闭 npm 类型自动下载，可以直接读取项目已有的 `node_modules/@types`。
 

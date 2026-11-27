@@ -10,9 +10,9 @@ Solar Icon Set is created by **480 Design / Damir Tuarshe** and is licensed unde
 - Full license text: `LICENSE.txt` (the CC BY 4.0 legal text distributed by
   https://github.com/spdx/license-list-data/blob/main/text/CC-BY-4.0.txt).
 
-`svg/` contains the 42 original Solar SVGs used by Woody. The menu dots and
-debug stop use **Bold** variants, and the other icons use **Linear**. These files
-are unmodified.
+`svg/` contains the 44 original Solar SVGs available to Woody and its plugins.
+The file details button uses **Bold Duotone**. The menu dots and debug stop use
+**Bold**. The remaining icons use **Linear**.
 `manifest.json` records the upstream path, pinned source URL and
 SHA-256 of every SVG. Upstream names, including their original spelling, are
 preserved in that manifest.

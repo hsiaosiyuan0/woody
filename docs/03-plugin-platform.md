@@ -244,7 +244,7 @@ CM language parser、theme adapter、绘制/测量扩展属于 `EditorEngine` �
 
 ### 8.5 顶部工具栏和底部状态栏
 
-在 `woody-plugin.json` 的 `contributes.menus` 里声明条目。`toolbar` 对应顶栏，`statusBar` 对应底栏。不带 `command` 的条目只显示信息，带 `command` 的条目可以点击或用键盘执行。静态条目在发现插件时就能显示。
+在 `woody-plugin.json` 的 `contributes.menus` 里声明条目。`toolbar` 对应窗口内的工具栏，`statusBar` 对应窗口内的状态栏。macOS 系统菜单由宿主创建，插件通过 `contributes.commands` 注册的命令可在命令面板（`⌘⇧P`）中搜索。不带 `command` 的条目只显示信息，带 `command` 的条目可以点击或用键盘执行。静态条目在发现插件时就能显示。
 
 ```json
 {

@@ -113,6 +113,7 @@ extension WorkspaceModel {
         do { try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true); if !FileManager.default.fileExists(atPath:url.path) { try JSONSerialization.data(withJSONObject:template,options:[.prettyPrinted,.sortedKeys]).write(to:url,options:.atomic) }; openFile(url) } catch { report(error) }
     }
     private func openSettings(tab: String? = nil) {
+        editor.webView.window?.showWorkspace()
         if let tab { settingsTab = tab }
         webSettingsDirty = true
         settingsVisible = true

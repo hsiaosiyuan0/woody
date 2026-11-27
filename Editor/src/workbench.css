@@ -19,7 +19,7 @@ svg.wb-small-icon{width:18px;height:18px;flex-basis:18px}
 ::-webkit-scrollbar-thumb{background:#777b853b;border:2px solid transparent;background-clip:content-box;border-radius:5px}
 ::-webkit-scrollbar-thumb:hover{background-color:#777b856a}
 ::-webkit-scrollbar-corner{background:transparent}
-#workbench{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--wb-editor)}
+#workbench{--wb-status-height:34px;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--wb-editor)}
 #wb-toolbar {
   --toolbar-hover:color-mix(in srgb,var(--wb-text) 10%,transparent);
   height:36px;flex:0 0 36px;display:flex;align-items:center;gap:8px;padding:0 9px 0 74px;
@@ -51,39 +51,34 @@ svg.wb-small-icon{width:18px;height:18px;flex-basis:18px}
 #wb-activitybar {
   display: flex;
   flex-direction: column;
-  width: 40px;
-  flex: 0 0 40px;
+  flex: 0 0 52px;
   background: color-mix(in srgb, var(--wb-bg), var(--wb-text) 6%);
-  padding: 3px 0;
+  padding: 5px 0 7px;
+  gap: 2px;
   align-items: stretch;
 }
-.wb-activity-button{position:relative;display:flex;justify-content:center;align-items:center;min-height:36px;border-radius:0;color:var(--wb-muted)}
+.wb-activity-button{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 40px;border-radius:0;color:var(--wb-muted)}
 .wb-activity-button > [data-solar-icon] {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
 }
 .wb-activity-button .wb-icon{width:22px;height:22px;flex-basis:22px}
 .wb-activity-button:is(:hover, :focus-visible) {
   color: var(--wb-text);
 }
-.wb-activity-button:is(:hover, :focus-visible) > [data-solar-icon] {
-  background: color-mix(in srgb, var(--wb-text) 7%, transparent);
-}
+.wb-activity-button:focus-visible{outline:none}
+.wb-activity-button:focus-visible > [data-solar-icon]{outline:2px solid var(--wb-accent);outline-offset:1px}
 .wb-activity-button.is-active {
   color: color-mix(in srgb, var(--wb-text) 40%, white);
 }
-.wb-activity-button.is-active > [data-solar-icon] {
-  background: color-mix(in srgb, var(--wb-text) 14%, transparent);
-}
-.wb-activity-button.is-active:before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;background:var(--wb-accent)}
+.wb-activity-button.is-active:before{content:"";position:absolute;left:2px;top:11px;bottom:11px;width:2px;border-radius:2px;background:var(--wb-accent)}
 :root[data-appearance=light] .wb-activity-button.is-active {
   color: var(--wb-text);
 }
 :root[data-appearance=light] .wb-activity-button.is-active::before {
   background: color-mix(in srgb, var(--wb-accent), var(--wb-text) 35%);
 }
-.wb-activity-spacer{flex:1}
 #wb-sidebar{display:flex;flex-direction:column;flex:0 0 var(--wb-sidebar-width);width:var(--wb-sidebar-width);min-width:0;min-height:0;overflow:hidden;background:var(--wb-bg)}
 .wb-sidebar-header{height:30px;flex:0 0 30px;display:flex;align-items:center;padding:0 7px 0 12px;gap:3px}
 #wb-sidebar-title{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--wb-muted);letter-spacing:.15px}
@@ -204,7 +199,7 @@ svg.wb-small-icon{width:18px;height:18px;flex-basis:18px}
 #wb-serial-hint .wb-icon{height:22px;width:22px;margin-bottom:2px}
 #wb-serial-hint button{pointer-events:auto}
 #wb-statusbar {
-  display:flex;align-items:center;gap:8px;flex:none;min-height:34px;padding:3px 10px 4px;
+  display:flex;align-items:center;gap:8px;flex:none;min-height:var(--wb-status-height);padding:3px 10px 4px;
   border-top:1px solid color-mix(in srgb,var(--wb-border) 75%,var(--wb-bg));background:var(--wb-bg);
   font-size:13px;line-height:18px;color:var(--wb-muted);white-space:nowrap;overflow:hidden;
 }
@@ -214,9 +209,39 @@ svg.wb-small-icon{width:18px;height:18px;flex-basis:18px}
 #wb-statusbar .wb-bar-more{justify-content:center;padding-inline:0}
 #wb-statusbar button:is(:hover,:focus-visible,[aria-expanded=true]):not(:disabled){color:var(--wb-text);background:color-mix(in srgb,var(--wb-text) 10%,transparent)}
 #wb-statusbar .wb-icon{height:18px;width:18px;flex-basis:18px}
-#wb-status-language,#wb-status-cursor,#wb-status-problems{flex:none}
-#wb-status-language.is-warning{color:var(--wb-warning)}
+#wb-statusbar #wb-status-details{position:relative;flex:0 0 32px;justify-content:center;padding:0;border-radius:6px}
+#wb-status-details{color:color-mix(in srgb,var(--wb-text) 76%,var(--wb-accent))}
+#wb-status-details > .wb-icon{width:20px;height:20px;flex-basis:20px}
+#wb-statusbar #wb-status-details[aria-expanded=true]{color:var(--wb-accent);background:color-mix(in srgb,var(--wb-accent) 12%,transparent)}
+#wb-status-details.is-warning::after{
+  content:"";position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:50%;
+  background:var(--wb-warning);box-shadow:0 0 0 1.5px var(--wb-bg);
+}
+#wb-status-cursor,#wb-status-problems{flex:none}
 #wb-status-cursor,#wb-status-problems{font-variant-numeric:tabular-nums}
+#workbench .cm-panels-bottom:has(> .cm-goto-line:only-child){border:0}
+#workbench .cm-goto-line[popover]{
+  position:fixed;inset:auto 10px calc(var(--wb-status-height) + 6px) auto;margin:0;
+  width:min(242px,calc(100vw - 20px));padding:12px;border-radius:9px;
+  border:1px solid color-mix(in srgb,var(--wb-border),var(--wb-text) 18%);
+  background:var(--wb-raised);color:var(--wb-text);box-shadow:0 6px 22px #0003;
+  font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+#workbench .cm-goto-line form{position:relative;margin:0}
+#workbench .cm-goto-line label{display:grid;gap:8px;font:600 14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#workbench .cm-goto-line input{
+  appearance:none;width:100%;height:36px;min-width:0;margin:0;padding:0 40px 0 10px;
+  border:1px solid var(--wb-border);border-radius:5px;background:var(--wb-editor);color:var(--wb-text);
+  font:15px/1.3 SFMono-Regular,Menlo,monospace;caret-color:var(--wb-accent);
+}
+#workbench .cm-goto-line input:focus{outline:2px solid var(--wb-accent);outline-offset:-2px}
+#workbench .cm-goto-line button{
+  position:absolute;display:grid;place-items:center;height:28px;min-width:30px;margin:0;padding:0 4px;
+  border:0;border-radius:4px;background:transparent;color:var(--wb-muted);
+}
+#workbench .cm-goto-line button[type=submit]{right:4px;bottom:4px;font:17px/1 -apple-system,sans-serif;color:var(--wb-accent)}
+#workbench .cm-goto-line .cm-dialog-close{top:8px;right:10px;font:500 12px/1 -apple-system,sans-serif}
+#workbench .cm-goto-line button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--wb-text) 10%,transparent);color:var(--wb-text)}
 #wb-status-format,#wb-status-detail,#wb-status-task{min-width:0;max-width:23vw;overflow:hidden;text-overflow:ellipsis}
 #wb-status-task{color:var(--wb-accent)}
 #wb-status-debug{color:var(--wb-warning);flex:none}

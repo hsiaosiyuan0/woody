@@ -19,10 +19,12 @@ extension WorkspaceModel {
                     if !ProcessInfo.processInfo.arguments.contains("--keep-open") { NSApp.terminate(nil) }
                     return
                 }
+                try await smokeLineJump(doc)
+                checks["lineJumpPopover"] = true
                 try await smokeWorkbenchSingleClicks(doc,checks:&checks)
                 try await smokeFileIconResources()
                 checks["bundledFileIcons"]=true
-                try await smokeLanguageToolsSettings()
+                try await smokeApplicationMenuAndSettings()
                 checks["languageToolsInSettings"]=true
                 try await smokeExtensionsSettings()
                 checks["extensionsInSettings"]=true
@@ -391,16 +393,59 @@ extension WorkspaceModel {
                 return !!document.querySelector(toolbar) && !document.querySelector(version);
                 """, arguments: selectors) as? Bool == true
         }
-        _ = try await smokeNativeWorkbenchClick("#wb-status-language")
         let details = try await smokeDOM("""
-            const menu = document.getElementById('wb-menu'), trigger = document.getElementById('wb-status-language');
-            const facts = document.getElementById('wb-file-facts');
-            return !menu.hidden && menu.getBoundingClientRect().bottom <= trigger.getBoundingClientRect().top
-              && facts?.textContent.includes('UTF-8') && facts.textContent.includes('LF')
+            const menu = document.getElementById('wb-menu'), trigger = document.getElementById('wb-status-details');
+            const cursor = document.getElementById('wb-status-cursor');
+            const iconRect = trigger.getBoundingClientRect(), rail = document.getElementById('wb-activitybar').getBoundingClientRect();
+            const dismiss = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));
+            const pinnedLeft = getComputedStyle(trigger).opacity === '1' && trigger.querySelector('svg') &&
+                Math.abs(iconRect.left + iconRect.width/2 - (rail.left + rail.width/2)) < 1;
+            trigger.click();
+            const leftMenu = menu.getBoundingClientRect();
+            const opensLeft = !menu.hidden && Math.abs(leftMenu.left - iconRect.left) < 1 && leftMenu.bottom <= iconRect.top;
+            dismiss();
+            if (!pinnedLeft || !opensLeft || document.activeElement !== trigger) return false;
+            cursor.focus();
+            const handled = !cursor.dispatchEvent(new MouseEvent('contextmenu', {button:2,bubbles:true,cancelable:true}));
+            const facts = document.getElementById('wb-file-facts'), rightMenu = menu.getBoundingClientRect(), position = cursor.getBoundingClientRect();
+            const visible = handled && !menu.hidden && rightMenu.bottom <= position.top && rightMenu.right >= position.left
+              && facts?.textContent.includes('C source') && facts.textContent.includes('UTF-8 · LF')
               && document.getElementById('wb-status-format').hidden;
+            dismiss();
+            return visible && menu.hidden && document.activeElement === cursor;
             """) as? Bool
-        _ = try await smokeDOM("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));")
-        guard details == true else { throw smokeError("File details are missing from the status menu") }
+        guard details == true else { throw smokeError("File details did not open above the left icon or the cursor position and restore focus") }
+    }
+
+    private func smokeLineJump(_ doc: DocumentBuffer) async throws {
+        guard let window = editor.webView.window, let shortcut = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .control, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{7}", charactersIgnoringModifiers: "g", isARepeat: false, keyCode: 5
+        ) else { throw smokeError("Cannot create the Go to Line shortcut") }
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(editor.webView)
+        _ = try await editor.call("focus")
+        try await smokeWait("Editor focus before Go to Line") { self.editor.hasFocus }
+        NSApp.postEvent(shortcut, atStart: false)
+        try await smokeWait("Control-G focuses the floating line field") {
+            try await self.smokeDOM("return !!document.querySelector('.cm-goto-line:popover-open input:focus')") as? Bool == true
+        }
+        let placed = try await smokeDOM("""
+            const input = document.activeElement, rect = input.closest('[popover]').getBoundingClientRect();
+            const footer = document.getElementById('wb-statusbar').getBoundingClientRect();
+            input.value = '2';
+            input.form.requestSubmit();
+            return rect.bottom <= footer.top && rect.right > footer.right - 24 && rect.width < 300;
+            """) as? Bool
+        guard placed == true else { throw smokeError("Go to Line was not anchored above the status bar") }
+        try await smokeWait("Go to Line moves the caret and returns focus") {
+            try await self.smokeDOM(#"""
+                const state = window.woody.snapshot();
+                return !document.querySelector('.cm-goto-line') && document.activeElement.matches('.cm-content') &&
+                    state.selection.anchor === state.text.indexOf('\n') + 1;
+                """#) as? Bool == true
+        }
+        _ = try await editor.call("reveal", payload: ["id": doc.id, "offset": 0])
     }
 
     private func smokeWorkbenchSingleClicks(_ doc:DocumentBuffer,checks:inout [String:Any]) async throws {
@@ -412,6 +457,22 @@ extension WorkspaceModel {
             checks["singleClickSetup"]=["root":root.path,"nativeFiles":rootItems.map{ $0.url.path },"webFiles":try await smokeDOM("return [...document.querySelectorAll('[data-file]')].map(e=>e.dataset.file)") as Any]
             throw error
         }
+        let centeredIcons = try await smokeDOM("""
+            const rail = document.getElementById('wb-activitybar');
+            const files = rail.querySelector('[data-sidebar="files"]'), search = rail.querySelector('[data-sidebar="search"]');
+            const centered = () => Array.from(rail.querySelectorAll('button')).every(button => {
+                const hit = button.getBoundingClientRect(), icon = button.querySelector('svg').getBoundingClientRect();
+                return Math.abs(icon.left + icon.width / 2 - (hit.left + hit.width / 2)) < 0.5 &&
+                       Math.abs(icon.top + icon.height / 2 - (hit.top + hit.height / 2)) < 0.5;
+            });
+            const initial = centered();
+            search.click();
+            const switched = search.getAttribute('aria-pressed') === 'true' && centered();
+            files.click();
+            return initial && switched && files.getAttribute('aria-pressed') === 'true' && centered();
+            """) as? Bool
+        guard centeredIcons == true else { throw smokeError("Activity icons shifted when switching sidebar views") }
+        checks["activityIconsCentered"] = true
         let stable=try await smokeDOM(#"""
         await window.woody.receive({kind:'workbench',payload:snapshot});
         const selectors=['[data-file$="/CMakeLists.txt"]','[data-document]','#wb-project-button > span'];
@@ -499,10 +560,33 @@ extension WorkspaceModel {
             """#,arguments:["targetID":targetID,"edge":edge]) as? Bool == true
         }
     }
-    private func smokeLanguageToolsSettings() async throws {
-        _ = try await smokeNativeWorkbenchClick(".wb-activity-button[data-action='woody.settings']",focusEditor:false)
-        try await smokeWait("Settings opens from the activity bar") {
-            self.settingsVisible && self.settingsTab == "editor"
+    private func smokeApplicationMenuAndSettings() async throws {
+        guard let main = NSApp.mainMenu, main.item(withTitle: "ESP-IDF") == nil,
+              let appMenu = main.items.first?.submenu,
+              let index = appMenu.items.firstIndex(where: { $0.representedObject as? String == "woody.settings" }),
+              appMenu.items[index].keyEquivalent == ",", appMenu.items[index].keyEquivalentModifierMask == .command,
+              let window = editor.webView.window else { throw smokeError("Unexpected application menu or Settings shortcut") }
+        execute("woody.commands.showPalette")
+        try await smokeWait("ESP-IDF actions are searchable from the command palette") {
+            try await self.smokeDOM("""
+                if (document.getElementById('wb-palette-backdrop').hidden) return false;
+                const input = document.getElementById('wb-palette-input');
+                input.value = 'ESP-IDF';
+                input.dispatchEvent(new Event('input', {bubbles:true}));
+                const results = document.getElementById('wb-palette-results').textContent;
+                return ['Select ESP-IDF SDK…', 'Flash Selected Device', 'Start Serial Monitor', 'Open Menuconfig']
+                    .every(title => results.includes(title));
+                """) as? Bool == true
+        }
+        await handleWorkbenchAction("closePalette", [:])
+        window.orderOut(nil)
+        appMenu.performActionForItem(at: index)
+        try await smokeWait("Woody Settings opens the workspace window") {
+            guard window.isVisible, self.settingsVisible, self.settingsTab == "editor" else { return false }
+            return try await self.smokeDOM("""
+                return !document.querySelector('#wb-settings-backdrop').hidden &&
+                    !document.querySelector('#wb-activitybar [data-action="woody.settings"]');
+                """) as? Bool == true
         }
         _ = try await smokeNativeWorkbenchClick("#wb-settings-tabs [data-settings-tab='tools']",focusEditor:false)
         func toolsVisible() async throws -> Bool {
@@ -527,9 +611,14 @@ extension WorkspaceModel {
     private func smokeExtensionsSettings() async throws {
         let previousPanel = (panelTab, panelVisible)
         defer { setWorkbenchPanel(previousPanel.0, visible: previousPanel.1) }
-        execute("woody.settings")
+        guard let window = editor.webView.window, let shortcut = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43
+        ) else { throw smokeError("Cannot create the Settings shortcut") }
+        NSApp.postEvent(shortcut, atStart: false)
         try await smokeWait("Settings offers extension management") {
-            try await self.smokeDOM(#"""
+            guard self.settingsVisible else { return false }
+            return try await self.smokeDOM(#"""
             return !!document.querySelector('#wb-settings-backdrop:not([hidden]) [data-settings-tab="extensions"]');
             """#) as? Bool == true
         }
@@ -658,7 +747,7 @@ extension WorkspaceModel {
                 _ = try await editor.call("reveal", payload: ["id": doc.id, "offset": offset])
                 try await smokeWait("Rendered \(token) in \(path)") {
                     let rendered = try await self.smokeDOM(#"""
-                    if (json && document.getElementById('wb-status-language').textContent.trim() !== 'JSON') return null;
+                    if (json && !document.getElementById('wb-status-details').getAttribute('aria-label')?.includes('JSON')) return null;
                     const probe = document.createElement('span'); probe.style.color = color; document.body.append(probe);
                     const expected = getComputedStyle(probe).color; probe.remove();
                     const element = [...document.querySelectorAll('.cm-content span')].find(span => span.textContent === token && getComputedStyle(span).color === expected);

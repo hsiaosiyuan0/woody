@@ -41,17 +41,12 @@ import SwiftUI
     }
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
         model.openFromSystem(filenames.map { URL(fileURLWithPath: $0) })
-        showWindow()
+        window?.showWorkspace()
         sender.reply(toOpenOrPrint: .success)
     }
 
-    private func showWindow() {
-        if window?.isMiniaturized == true { window.deminiaturize(nil) }
-        window?.makeKeyAndOrderFront(nil)
-    }
-
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWindow()
+        window?.showWorkspace()
         return true
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{false}
@@ -93,8 +88,14 @@ import SwiftUI
         _=menu("View",items:[item("Command Palette…","woody.commands.showPalette",key:"P"),item("Quick Open…","woody.files.quickOpen",key:"p"),item("Split Editor","woody.editor.split",key:"\\"),item("Toggle Sidebar","woody.sidebar.toggle"),item("Toggle Bottom Panel","woody.panel.toggle",key:"j"),.separator(),item("Language Tools…","woody.language.tools"),item("Restart Language Services","woody.language.restart")],into:main)
         _=menu("Build",items:[item("Build","woody.build",key:"b"),item("Build and Run","woody.run"),item("Cancel Task","woody.task.cancel"),.separator(),item("Configure Tasks…","woody.workspace.tasks")],into:main)
         _=menu("Debug",items:[item("Start / Continue","woody.debug.start"),item("Pause","woody.debug.pause"),item("Stop","woody.debug.stop"),.separator(),item("Step Over","woody.debug.next"),item("Step Into","woody.debug.stepIn"),item("Step Out","woody.debug.stepOut"),.separator(),item("Debug Configurations…","woody.workspace.launch")],into:main)
-        _=menu("ESP-IDF",items:[item("Select SDK…","woody.esp.configure"),item("Flash","woody.esp.flash"),item("Serial Monitor","woody.esp.monitor"),item("Menuconfig","woody.esp.menuconfig")],into:main)
         let windowMenu=menu("Window",items:[NSMenuItem(title:"Minimize",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m"),NSMenuItem(title:"Zoom",action:#selector(NSWindow.performZoom(_:)),keyEquivalent:"")],into:main);NSApp.windowsMenu=windowMenu
         NSApp.mainMenu=main
+    }
+}
+
+extension NSWindow {
+    func showWorkspace() {
+        if isMiniaturized { deminiaturize(nil) }
+        makeKeyAndOrderFront(nil)
     }
 }

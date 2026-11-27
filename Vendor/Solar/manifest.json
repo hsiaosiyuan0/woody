@@ -299,6 +299,20 @@
       "path": "icons/SVG/Linear/Text Formatting/Text Selection.svg",
       "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Text%20Formatting/Text%20Selection.svg",
       "sha256": "ca43fdeb0d77470efdec93951dce7cd8dea25014ff184d86c7f62e5260557e81"
+    },
+    "document-text": {
+      "name": "Document Text",
+      "style": "Linear",
+      "path": "icons/SVG/Linear/Notes/Document Text.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Linear/Notes/Document%20Text.svg",
+      "sha256": "c3079316cdecc91ee86128b8cc665a76e98b1df9325cca270df71d84b493bb42"
+    },
+    "layers-minimalistic-bold-duotone": {
+      "name": "Layers Minimalistic",
+      "style": "Bold Duotone",
+      "path": "icons/SVG/Bold Duotone/Design, Tools/Layers Minimalistic.svg",
+      "url": "https://raw.githubusercontent.com/480-Design/Solar-Icon-Set/44017167688b49109d88ae6a98979b23d8950db0/icons/SVG/Bold%20Duotone/Design%2C%20Tools/Layers%20Minimalistic.svg",
+      "sha256": "f1c1ceb94cfeff831b1ca856ab99f36e55bece40cc76ebfd230953401783d66d"
     }
   }
 }
